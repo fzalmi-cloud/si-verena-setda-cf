@@ -97,6 +97,12 @@ export default function UploadRevisi() {
       : ['narasi_renja', 'renja_biro', 'revisi_renja'].includes(d.jenis_dokumen)
   );
 
+  // Versi berikutnya = versi tertinggi yang pernah ada untuk seri dokumen ini + 1
+  const versiBerikutnya = dokumenList.reduce(
+    (maks, d) => Math.max(maks, Number(d.versi) || 0),
+    0
+  ) + 1;
+
   // Hasil pemeriksaan terkini
   const { data: hasilResponse = { data: [] } } = useQuery({
     queryKey: ['hasil-revisi', selectedBiro, tahun],
@@ -148,7 +154,6 @@ export default function UploadRevisi() {
     e.preventDefault();
     if (!selectedBiro) { toast.error('Pilih nama unit terlebih dahulu'); return; }
     if (!uploadedFile) { toast.error('Pilih file dokumen revisi'); return; }
-    const versiBerikutnya = dokumenList.length + 1;
     saveMutation.mutate({
       nama_biro: selectedBiro,
       periode_tahun: parseInt(tahun),
@@ -299,7 +304,7 @@ export default function UploadRevisi() {
                 <Button type="submit" className="w-full" disabled={saveMutation.isPending || isUploading || !uploadedFile}>
                   {saveMutation.isPending
                     ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Menyimpan...</>
-                    : <><Upload className="w-4 h-4 mr-2" />Unggah Revisi v{dokumenList.length + 1}</>
+                    : <><Upload className="w-4 h-4 mr-2" />Unggah Revisi v{versiBerikutnya}</>
                   }
                 </Button>
 

@@ -117,10 +117,12 @@ dokumenRoutes.post('/', async (c) => {
   try {
     const body = await c.req.json();
     const id = crypto.randomUUID();
+    // Versi dokumen: dihormati dari request bila valid, selain itu default 1
+    const versi = body.versi != null && Number(body.versi) > 0 ? Number(body.versi) : 1;
 
     await c.env.DB.prepare(
-      `INSERT INTO dokumen_renja (id, biro_id, nama_biro, periode_tahun, level_unit, jenis_dokumen, sub_jenis, nama_file, file_url, file_key, file_size, status_upload, catatan_upload)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO dokumen_renja (id, biro_id, nama_biro, periode_tahun, level_unit, jenis_dokumen, sub_jenis, nama_file, file_url, file_key, file_size, status_upload, versi, catatan_upload)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id, 
       body.biro_id || null, 
@@ -134,6 +136,7 @@ dokumenRoutes.post('/', async (c) => {
       body.file_key || null,
       body.file_size || 0,
       body.status_upload || 'diunggah', 
+      versi,
       body.catatan_upload || null
     ).run();
 
@@ -160,10 +163,12 @@ dokumenRoutes.post('/bulk', async (c) => {
 
     for (const body of items) {
       const id = crypto.randomUUID();
+      // Versi dokumen: dihormati dari request bila valid, selain itu default 1
+      const versi = body.versi != null && Number(body.versi) > 0 ? Number(body.versi) : 1;
       try {
         await c.env.DB.prepare(
-          `INSERT INTO dokumen_renja (id, biro_id, nama_biro, periode_tahun, level_unit, jenis_dokumen, sub_jenis, nama_file, file_url, file_key, file_size, status_upload, catatan_upload)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO dokumen_renja (id, biro_id, nama_biro, periode_tahun, level_unit, jenis_dokumen, sub_jenis, nama_file, file_url, file_key, file_size, status_upload, versi, catatan_upload)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
           id,
           body.biro_id || null,
@@ -177,6 +182,7 @@ dokumenRoutes.post('/bulk', async (c) => {
           body.file_key || null,
           body.file_size || 0,
           body.status_upload || 'diunggah',
+          versi,
           body.catatan_upload || null
         ).run();
         created++;
