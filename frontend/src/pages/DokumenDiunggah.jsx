@@ -158,6 +158,18 @@ export default function DokumenDiunggah() {
     if (ids.length > 1) ids.forEach(id => duplikatIds.add(id));
   });
 
+  // Versi tiap dokumen = posisinya dalam grup (biro+tahun+jenis) urut waktu upload
+  const versiMap = {};
+  const totalMap = {};
+  Object.values(duplikatMap).forEach(ids => {
+    const rows = ids
+      .map(id => dokumenScoped.find(d => d.id === id))
+      .filter(Boolean)
+      .sort((a, b) => new Date(a.created_at || a.created_date || 0) - new Date(b.created_at || b.created_date || 0));
+    rows.forEach((d, i) => { versiMap[d.id] = i + 1; });
+    rows.forEach(d => { totalMap[d.id] = rows.length; });
+  });
+
   return (
     <div className="space-y-6">
       <div>
@@ -260,6 +272,7 @@ export default function DokumenDiunggah() {
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Level</th>
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Tahun</th>
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Jenis</th>
+                  <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Versi</th>
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Nama File</th>
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Status Proses</th>
                   <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground">Penanda</th>
@@ -299,6 +312,19 @@ export default function DokumenDiunggah() {
                         <span className="text-xs px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
                           {JENIS_LABELS[d.jenis_dokumen] || d.jenis_dokumen}
                         </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {versiMap[d.id] ? (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full border font-semibold whitespace-nowrap ${versiMap[d.id] === totalMap[d.id] && totalMap[d.id] > 1 ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
+                            title={`Versi ${versiMap[d.id]} dari ${totalMap[d.id]} (${JENIS_LABELS[d.jenis_dokumen] || d.jenis_dokumen})`}
+                          >
+                            v{versiMap[d.id]}
+                            {totalMap[d.id] > 1 && <span className="opacity-60">/{totalMap[d.id]}</span>}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">v1</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 max-w-[180px]">
                         <p className="text-xs truncate text-muted-foreground">{d.nama_file || '-'}</p>
