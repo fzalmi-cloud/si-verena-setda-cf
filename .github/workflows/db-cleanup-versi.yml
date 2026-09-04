@@ -1,0 +1,27 @@
+name: DB Cleanup - Renumber Versi (one-off)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/src/db/cleanup_renumber_versi.sql'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    name: Renumber versi dokumen_renja (D1 remote)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        working-directory: worker
+        run: npm ci
+
+      - name: Apply cleanup SQL (D1 remote)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: d1 execute si-verena-db --remote --file=./src/db/cleanup_renumber_versi.sql
