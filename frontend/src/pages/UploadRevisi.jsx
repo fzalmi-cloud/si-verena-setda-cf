@@ -252,7 +252,7 @@ export default function UploadRevisi() {
                       onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFileSelect(f); }}
                     >
                       <input type="file" accept={ACCEPTED} className="hidden" onChange={(e) => { const f = e.target.files[0]; if (f) handleFileSelect(f); }} />
-                      {uploading ? (
+                      {isUploading ? (
                         <><Loader2 className="w-6 h-6 text-primary animate-spin" /><p className="text-xs text-muted-foreground">Mengunggah...</p></>
                       ) : (
                         <><FileUp className="w-6 h-6 text-muted-foreground" /><p className="text-xs text-center">Seret file ke sini atau <span className="text-primary font-medium">pilih file</span><br /><span className="text-muted-foreground">PDF, DOC, DOCX · Maks 20 MB</span></p></>
@@ -296,7 +296,7 @@ export default function UploadRevisi() {
                   />
                 </div>
 
-                <Button type="submit" className="w-full" disabled={saveMutation.isPending || uploading || !uploadedFile}>
+                <Button type="submit" className="w-full" disabled={saveMutation.isPending || isUploading || !uploadedFile}>
                   {saveMutation.isPending
                     ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Menyimpan...</>
                     : <><Upload className="w-4 h-4 mr-2" />Unggah Revisi v{dokumenList.length + 1}</>
