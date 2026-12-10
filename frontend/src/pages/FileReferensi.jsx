@@ -47,7 +47,7 @@ export default function FileReferensi() {
   const [uploadingNow, setUploadingNow] = useState(false);
   const [uploadStatus, setUploadStatus] = useState({}); // name -> 'ok' | 'error'
 
-  const { data: fileRefResponse = { data: [] }, isLoading } = useQuery({
+  const { data: fileRefResponse = { data: [] }, isLoading, refetch: refetchFiles } = useQuery({
     queryKey: ['file-referensi'],
     queryFn: () => api.list('file-ref', { aktif: 'true', limit: 100 }),
   });
@@ -57,6 +57,7 @@ export default function FileReferensi() {
     mutationFn: (id) => api.delete("file-ref", id),
     onSuccess: () => {
       invalidateDataViews(queryClient);
+      refetchFiles();
       toast.success('File referensi dihapus');
       setDeleteTarget(null);
     },
@@ -122,10 +123,16 @@ export default function FileReferensi() {
       }));
 
       if (items.length > 0) {
-        await api.bulkCreate('file-ref', items);
+        const bulkResult = await api.bulkCreate('file-ref', items);
+        const gagalSimpan = Array.isArray(bulkResult?.failed) ? bulkResult.failed : [];
+        if (gagalSimpan.length > 0) {
+          toast.error(`Gagal menyimpan ${gagalSimpan.length} file ke daftar referensi: ${gagalSimpan.map(g => g.judul).join(', ')}`);
+        }
       }
 
       invalidateDataViews(queryClient);
+      // Pastikan daftar langsung diperbarui tanpa menunggu focus/refresh.
+      await refetchFiles();
 
       const errCount = (result.errors || []).length;
       if (errCount > 0) {

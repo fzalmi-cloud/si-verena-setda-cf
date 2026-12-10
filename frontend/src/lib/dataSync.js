@@ -46,6 +46,8 @@ export const DATA_VIEW_KEYS = [
   QUERY_KEYS.hasilAll,
   QUERY_KEYS.hasilRead,
   QUERY_KEYS.hasilRevisi,
+  QUERY_KEYS.referensi,
+  QUERY_KEYS.catatanBappeda,
 ];
 
 /**
