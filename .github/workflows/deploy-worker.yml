@@ -34,12 +34,20 @@ jobs:
           command: d1 execute si-verena-db --remote --file=./src/db/ensure_users.sql
 
       - name: Ensure dynamic access control tables & defaults (D1 remote)
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: d1 execute si-verena-db --remote --file=./src/db/ensure_access_control.sql
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          out=$(npx wrangler d1 execute si-verena-db --remote --file=./src/db/ensure_access_control.sql 2>&1)
+          code=$?
+          echo "$out" | tail -60
+          if [ $code -ne 0 ]; then
+            msg=$(echo "$out" | tr '\n' ' ' | tr -s ' ' | cut -c1-900)
+            echo "::error title=D1 access-control SQL failed::$msg"
+            exit $code
+          fi
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
