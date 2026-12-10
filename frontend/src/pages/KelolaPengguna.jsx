@@ -8,13 +8,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { UserPlus, Users, Pencil, Info, Trash2, Link2, Copy, Check, MailWarning, Mail, Loader2, KeyRound } from 'lucide-react';
+import { UserPlus, Users, Pencil, Info, Trash2, Link2, Copy, Check, Mail, Loader2, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 const roleOptions = [
   { value: 'admin', label: 'Administrator', desc: 'Akses penuh ke seluruh sistem' },
-  { value: 'kabag', label: 'Kepala Bagian (Kabag)', desc: 'Akses hampir penuh — di bawah Administrator' },
-  { value: 'reviewer', label: 'Reviewer', desc: 'Akses setara Kabag — review & kelola dokumen Renja' },
+  { value: 'kabag', label: 'Kepala Bagian (Kabag)', desc: 'Kelola konfigurasi, verifikasi dan dokumen — tanpa kelola pengguna' },
+  { value: 'reviewer', label: 'Reviewer', desc: 'Akses setara Kabag — tanpa kelola pengguna' },
   // Biro Pengusul
   { value: 'biro_pemerintahan', label: 'Biro Pemerintahan dan Otda', desc: 'Biro Pengusul — Dashboard & Upload Dokumen' },
   { value: 'biro_kesra', label: 'Biro Kesra', desc: 'Biro Pengusul — Dashboard & Upload Dokumen' },
@@ -26,11 +26,12 @@ const roleOptions = [
   { value: 'biro_umum', label: 'Biro Umum', desc: 'Biro Pengusul — Dashboard & Upload Dokumen' },
   { value: 'biro_organisasi', label: 'Biro Organisasi', desc: 'Biro Pengusul — Dashboard & Upload Dokumen' },
   // Verifikator
+  { value: 'verifikator', label: 'Verifikator Utama', desc: 'Verifikasi seluruh biro dan kelola penyusunan Renja Setda' },
   { value: 'verifikator_1', label: 'Verifikator 1 (Asisten Pemerintahan & Kesra)', desc: 'Verifikator — Biro Pemerintahan & Otda, Kesra, Hukum' },
   { value: 'verifikator_2', label: 'Verifikator 2 (Asisten Perekonomian & Pembangunan)', desc: 'Verifikator — Biro Adpem, Perekonomian, PBJ' },
   { value: 'verifikator_3', label: 'Verifikator 3 (Asisten Administrasi Umum)', desc: 'Verifikator — Biro Adpim, Umum, Organisasi' },
   // Pimpinan
-  { value: 'pimpinan', label: 'Pimpinan', desc: 'Akses Dashboard saja' },
+  { value: 'pimpinan', label: 'Pimpinan', desc: 'Monitoring, hasil dan ekspor — hanya baca' },
 ];
 
 const roleColors = {
@@ -38,6 +39,7 @@ const roleColors = {
   kabag: 'bg-purple-50 text-purple-700 border-purple-200',
   reviewer: 'bg-purple-50 text-purple-700 border-purple-200',
   pimpinan: 'bg-amber-50 text-amber-700 border-amber-200',
+  verifikator: 'bg-blue-50 text-blue-700 border-blue-200',
   verifikator_1: 'bg-blue-50 text-blue-700 border-blue-200',
   verifikator_2: 'bg-blue-50 text-blue-700 border-blue-200',
   verifikator_3: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -220,10 +222,10 @@ export default function KelolaPengguna() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { label: 'Administrator', color: 'bg-primary/10 text-primary border-primary/20', desc: 'Akses penuh seluruh sistem' },
-          { label: 'Kabag', color: 'bg-purple-50 text-purple-700 border-purple-200', desc: 'Hampir penuh, di bawah Admin' },
-          { label: 'Biro Pengusul', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', desc: 'Dashboard & Upload Dokumen' },
-          { label: 'Verifikator', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Dashboard, Pemeriksaan & Hasil' },
-          { label: 'Pimpinan', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Dashboard saja' },
+          { label: 'Kabag', color: 'bg-purple-50 text-purple-700 border-purple-200', desc: 'Konfigurasi & verifikasi; tanpa kelola akun' },
+          { label: 'Biro Pengusul', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', desc: 'Data dan upload biro sendiri' },
+          { label: 'Verifikator', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Verifikasi sesuai lingkup penugasan' },
+          { label: 'Pimpinan', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Monitoring hanya-baca' },
         ].map(r => (
           <div key={r.label} className={`flex items-center gap-2 p-3 rounded-lg border text-xs ${r.color}`}>
             <Info className="w-3.5 h-3.5 flex-shrink-0" />

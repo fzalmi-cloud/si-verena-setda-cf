@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Bindings } from '../index';
+import { addBiroScope, assertBiroAccess, getJwtPayload } from '../middleware/rbac';
 
 export const pemeriksaanRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -13,12 +14,11 @@ pemeriksaanRoutes.get('/', async (c) => {
   const offset = parseInt(c.req.query('offset') || '0');
 
   let query = 'SELECT * FROM hasil_pemeriksaan WHERE 1=1';
-  const params: any[] = [];
-
-  if (namaBiro) {
-    query += ' AND nama_biro = ?';
-    params.push(namaBiro);
-  }
+  let params: any[] = [];
+  const scoped = addBiroScope(query, params, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  query = scoped.query;
+  params = scoped.params;
   if (tahun) {
     query += ' AND periode_tahun = ?';
     params.push(parseInt(tahun));
@@ -51,6 +51,8 @@ pemeriksaanRoutes.get('/:id', async (c) => {
   if (!hasil) {
     return c.json({ error: 'Hasil pemeriksaan tidak ditemukan' }, 404);
   }
+  const denied = assertBiroAccess(c, (hasil as any).nama_biro);
+  if (denied) return denied;
 
   return c.json(hasil);
 });
@@ -59,6 +61,8 @@ pemeriksaanRoutes.get('/:id', async (c) => {
 pemeriksaanRoutes.post('/', async (c) => {
   try {
     const body = await c.req.json();
+    const denied = assertBiroAccess(c, body.nama_biro);
+    if (denied) return denied;
     const id = crypto.randomUUID();
 
     await c.env.DB.prepare(
@@ -98,6 +102,8 @@ pemeriksaanRoutes.post('/bulk', async (c) => {
     const createdIds: string[] = [];
 
     for (const item of items) {
+      const denied = assertBiroAccess(c, item.nama_biro);
+      if (denied) return denied;
       const id = crypto.randomUUID();
       await c.env.DB.prepare(
         `INSERT INTO hasil_pemeriksaan (id, dokumen_renja_id, biro_id, nama_biro, periode_tahun, kategori, sub_kategori, item_pemeriksaan, status, halaman, kutipan_dokumen, catatan_otomatis, status_validasi)
@@ -190,6 +196,11 @@ pemeriksaanRoutes.post('/bulk-delete', async (c) => {
     if (!Array.isArray(ids) || ids.length === 0) {
       return c.json({ error: 'ids wajib berupa array non-kosong' }, 400);
     }
+    for (const id of ids) {
+      const row: any = await c.env.DB.prepare('SELECT nama_biro FROM hasil_pemeriksaan WHERE id = ?').bind(id).first();
+      const denied = assertBiroAccess(c, row?.nama_biro);
+      if (denied) return denied;
+    }
     let deleted = 0;
     for (const id of ids) {
       await c.env.DB.prepare('DELETE FROM hasil_pemeriksaan WHERE id = ?').bind(id).run();
@@ -205,6 +216,8 @@ pemeriksaanRoutes.post('/bulk-delete', async (c) => {
 pemeriksaanRoutes.post('/reset', async (c) => {
   try {
     const { nama_biro, tahun } = await c.req.json();
+    const denied = assertBiroAccess(c, nama_biro);
+    if (denied) return denied;
     if (!nama_biro || !tahun) {
       return c.json({ error: 'nama_biro dan tahun wajib diisi' }, 400);
     }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BookMarked } from 'lucide-react';
@@ -12,10 +12,7 @@ import RiwayatRevisi from '@/pages/RiwayatRevisi';
 import DokumenDiunggah from '@/pages/DokumenDiunggah';
 import FileReferensi from '@/pages/FileReferensi';
 import PenyusunanTabs from '@/pages/penyusunan/PenyusunanTabs';
-
-// Role biro pengusul (tab admin disembunyikan untuk mereka)
-const BIRO_ROLES = ['biro_pengusul', 'biro_pemerintahan', 'biro_kesra', 'biro_hukum', 'biro_adpem', 'biro_perekonomian', 'biro_pbj', 'biro_adpim', 'biro_umum', 'biro_organisasi'];
-const ADMIN_LIKE = ['admin', 'kabag', 'reviewer', 'verifikator', 'verifikator_1', 'verifikator_2', 'verifikator_3'];
+import { BIRO_ROLES, MANAGER_ROLES, SETDA_EDITOR_ROLES, VERIFIER_ROLES } from '@/lib/roleAccess';
 
 const BASE_TABS = [
   { value: 'dashboard', label: 'Dashboard', component: Dashboard },
@@ -26,11 +23,21 @@ const BASE_TABS = [
   { value: 'riwayat-revisi', label: 'Riwayat Revisi', component: RiwayatRevisi },
 ];
 
-const ADMIN_TABS = [
+const SCOPED_VERIFIER_TABS = [
   { value: 'semua-dokumen', label: 'Semua Dokumen', component: DokumenDiunggah },
-  { value: 'file-referensi', label: 'File Referensi AI', component: FileReferensi },
+];
+
+const SETDA_EDITOR_TABS = [
+  ...SCOPED_VERIFIER_TABS,
   { value: 'penyusunan', label: 'Penyusunan Renja Setda', component: PenyusunanTabs },
 ];
+
+const MANAGER_TABS = [
+  ...SETDA_EDITOR_TABS,
+  { value: 'file-referensi', label: 'File Referensi AI', component: FileReferensi },
+];
+
+const PIMPINAN_TABS = BASE_TABS.filter(t => ['dashboard', 'pemeriksaan', 'hasil-verifikasi', 'riwayat-revisi'].includes(t.value));
 
 export default function RenjaMurni() {
   const { user } = useAuth();
@@ -48,9 +55,19 @@ export default function RenjaMurni() {
     window.history.replaceState({}, '', `?${u.toString()}`);
   };
 
-  const isAdminLike = ADMIN_LIKE.includes(role);
+  const isManager = MANAGER_ROLES.includes(role);
+  const isVerifier = VERIFIER_ROLES.includes(role);
+  const isSetdaEditor = SETDA_EDITOR_ROLES.includes(role);
   const isBiro = BIRO_ROLES.includes(role);
-  const tabs = isAdminLike ? [...BASE_TABS, ...ADMIN_TABS] : BASE_TABS;
+  const tabs = role === 'pimpinan'
+    ? PIMPINAN_TABS
+    : isManager
+      ? [...BASE_TABS, ...MANAGER_TABS]
+      : isSetdaEditor
+        ? [...BASE_TABS, ...SETDA_EDITOR_TABS]
+        : isVerifier
+          ? [...BASE_TABS, ...SCOPED_VERIFIER_TABS]
+          : BASE_TABS;
   // Default tab pertama yang tersedia
   const activeTab = tabs.some(t => t.value === tab) ? tab : tabs[0]?.value;
 

@@ -1,9 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useAuth } from '@/lib/AuthContext';
+import React, { useState, useEffect } from 'react';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -57,7 +55,7 @@ function TableBlock({ rows }) {
   );
 }
 
-export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif }) {
+export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif, canCompile = false }) {
   const [tahunState, setTahunState] = useState(tahun);
   // Sinkronkan tahun dengan header halaman
   useEffect(() => { setTahunState(tahun); }, [tahun]);
@@ -406,22 +404,26 @@ export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif
           </div>
           <div className="flex items-center gap-2">
             <TahunSelect value={tahunState} onValueChange={setTahunState} />
-            <Select value={mode} onValueChange={setMode}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="draft">DRAFT (boleh belum lengkap)</SelectItem>
-                <SelectItem value="final">FINAL (semua biro harus Final)</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button onClick={() => generate(false)} disabled={generating || compiledCount === 0} className="bg-purple-600 hover:bg-purple-700">
-              {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
-              {generating ? 'Mengompilasi...' : 'KOMPILASI DRAFT'}
-            </Button>
-            {detail && (
-              <Button onClick={() => generate(true)} disabled={generating} variant="outline" className="text-purple-700 border-purple-300">
-                {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-                {generating ? 'Memperbarui...' : `PERBARUI DRAFT V${detail.version}`}
-              </Button>
+            {canCompile && (
+              <>
+                <Select value={mode} onValueChange={setMode}>
+                  <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="draft">DRAFT (boleh belum lengkap)</SelectItem>
+                    <SelectItem value="final">FINAL (semua biro harus Final)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button onClick={() => generate(false)} disabled={generating || compiledCount === 0} className="bg-purple-600 hover:bg-purple-700">
+                  {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                  {generating ? 'Mengompilasi...' : 'KOMPILASI DRAFT'}
+                </Button>
+                {detail && (
+                  <Button onClick={() => generate(true)} disabled={generating} variant="outline" className="text-purple-700 border-purple-300">
+                    {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                    {generating ? 'Memperbarui...' : `PERBARUI DRAFT V${detail.version}`}
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -446,7 +448,7 @@ export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif
           <>
             <Badge variant="outline" className={`text-[10px] ${detail.status === 'final' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-700'}`}>{detail.status === 'final' ? 'FINAL' : detail.mode === 'draft_konsolidasi' ? 'DRAFT — BELUM LENGKAP' : 'DRAFT'}</Badge>
             <Button size="sm" variant="outline" onClick={openSources}><Search className="w-3.5 h-3.5 mr-1" /> Lihat Sumber</Button>
-            <Button size="sm" variant="outline" onClick={() => runCheck()} disabled={checking || !isVerif}>{checking ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Bot className="w-3.5 h-3.5 mr-1" />} Periksa Setda</Button>
+            {isVerif && <Button size="sm" variant="outline" onClick={() => runCheck()} disabled={checking}>{checking ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Bot className="w-3.5 h-3.5 mr-1" />} Periksa Setda</Button>}
             <Button size="sm" variant="outline" onClick={() => exportSetda('docx')} disabled={!!exporting}><FileText className="w-3.5 h-3.5 mr-1" /> DOCX</Button>
             <Button size="sm" variant="outline" onClick={() => exportSetda('pdf')} disabled={!!exporting}><Download className="w-3.5 h-3.5 mr-1" /> PDF</Button>
             <Button size="sm" variant="outline" onClick={() => exportSetda('xlsx')} disabled={!!exporting}><FileText className="w-3.5 h-3.5 mr-1" /> XLSX</Button>
@@ -524,10 +526,12 @@ export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif
                   {(matriks?.biroNames || []).map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Button size="sm" variant="outline" onClick={extractPrograms} disabled={extracting}>
-                {extracting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
-                {extracting ? 'Mengekstrak...' : 'Ekstrak Program (Biro Final)'}
-              </Button>
+              {canCompile && (
+                <Button size="sm" variant="outline" onClick={extractPrograms} disabled={extracting}>
+                  {extracting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
+                  {extracting ? 'Mengekstrak...' : 'Ekstrak Program (Biro Final)'}
+                </Button>
+              )}
             </div>
           </div>
 
@@ -571,8 +575,12 @@ export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif
                             <Badge className="text-[10px] bg-emerald-100 text-emerald-800 border-emerald-200">✓ Diputuskan: pakai {c.keputusan === 'acuan' ? 'nilai acuan' : 'nilai biro'}</Badge>
                           ) : c.tipe === 'angka' ? (
                             <>
-                              <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => resolveConflict(c, 'biro')}>Pakai Nilai Biro</Button>
-                              <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => resolveConflict(c, 'acuan')}>Pakai Nilai Acuan</Button>
+                              {isVerif && (
+                                <>
+                                  <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => resolveConflict(c, 'biro')}>Pakai Nilai Biro</Button>
+                                  <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => resolveConflict(c, 'acuan')}>Pakai Nilai Acuan</Button>
+                                </>
+                              )}
                             </>
                           ) : (
                             <span className="text-[9px] text-muted-foreground">informasi — tidak perlu diputuskan</span>

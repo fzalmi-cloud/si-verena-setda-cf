@@ -1,3 +1,20 @@
+export const ADMIN_ROLES = ['admin'];
+export const MANAGER_ROLES = ['admin', 'kabag', 'reviewer'];
+export const VERIFIER_ROLES = ['verifikator', 'verifikator_1', 'verifikator_2', 'verifikator_3', 'reviewer'];
+export const VERIFICATION_ROLES = [...MANAGER_ROLES, ...VERIFIER_ROLES];
+export const SETDA_EDITOR_ROLES = [...MANAGER_ROLES, 'verifikator'];
+export const BIRO_ROLES = ['biro_pengusul', 'biro_pemerintahan', 'biro_kesra', 'biro_hukum', 'biro_adpem', 'biro_perekonomian', 'biro_pbj', 'biro_adpim', 'biro_umum', 'biro_organisasi'];
+export const OPERATOR_ROLES = [...VERIFICATION_ROLES, ...BIRO_ROLES];
+export const ALL_APP_ROLES = [...OPERATOR_ROLES, 'pimpinan'];
+
+export const canManageUsers = role => role === 'admin';
+export const canManageConfiguration = role => MANAGER_ROLES.includes(role);
+export const canVerify = role => VERIFICATION_ROLES.includes(role);
+export const canManageSetda = role => SETDA_EDITOR_ROLES.includes(role);
+export const canUpload = role => OPERATOR_ROLES.includes(role);
+export const isReadOnlyRole = role => role === 'pimpinan';
+export const isBiroRole = role => BIRO_ROLES.includes(role);
+
 /**
  * Mapping role → nama biro yang boleh diakses.
  * null  = akses semua biro (admin, kabag, verifikator tanpa pembagian, pimpinan)
@@ -34,7 +51,7 @@ export const ROLE_BIRO_ACCESS = {
   biro_adpim:        ['Biro Administrasi Pimpinan'],
   biro_umum:         ['Biro Umum'],
   biro_organisasi:   ['Biro Organisasi'],
-  biro_pengusul:     null, // fallback generik, akses semua
+  biro_pengusul:     [], // akun generik belum mendapat akses sampai biro ditetapkan admin
 };
 
 /**
@@ -67,4 +84,16 @@ export function getSingleBiroForRole(role) {
 export function isRestrictedRole(role) {
   const allowed = ROLE_BIRO_ACCESS[role];
   return Array.isArray(allowed);
+}
+
+export function getAllowedBiroNames(role, fallbackNamaBiro = '') {
+  const allowed = ROLE_BIRO_ACCESS[role];
+  if (Array.isArray(allowed)) return allowed;
+  if (role === 'biro_pengusul' && fallbackNamaBiro) return [fallbackNamaBiro];
+  return null;
+}
+
+export function canAccessBiro(role, namaBiro, fallbackNamaBiro = '') {
+  const allowed = getAllowedBiroNames(role, fallbackNamaBiro);
+  return allowed === null || allowed.includes(namaBiro);
 }

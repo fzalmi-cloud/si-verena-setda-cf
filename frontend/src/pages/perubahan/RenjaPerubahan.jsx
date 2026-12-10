@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import TahunSelect from '@/components/TahunSelect';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RefreshCw, Settings, HelpCircle, History, GitBranch, Bell, CheckCircle2, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -15,6 +14,7 @@ import DokumenAcuanTab from '@/pages/perubahanTabs/DokumenAcuanTab';
 import UploadTab from '@/pages/perubahanTabs/UploadTab';
 import HasilPemeriksaanTab from '@/pages/perubahanTabs/HasilPemeriksaanTab';
 import SetdaTab from '@/pages/perubahanTabs/SetdaTab';
+import { canManageConfiguration, canManageSetda, canUpload, canVerify } from '@/lib/roleAccess';
 
 const TAHAP_LABELS = {
   rancangan_perubahan: 'Rancangan Perubahan Renja',
@@ -43,9 +43,12 @@ export default function RenjaPerubahan() {
   const [showNotif, setShowNotif] = useState(false);
   const [notifList, setNotifList] = useState([]);
 
-  const isAdminLike = ['admin', 'kabag'].includes(role);
-  const isVerif = ['admin', 'kabag', 'verifikator', 'verifikator_1', 'verifikator_2', 'verifikator_3', 'reviewer'].includes(role);
+  const isAdminLike = canManageConfiguration(role);
+  const isVerif = canVerify(role);
+  const bolehKelolaSetda = canManageSetda(role);
+  const bolehUpload = canUpload(role);
   const biroSaya = user?.nama_biro || '';
+  const activeTab = tab === 'upload' && !bolehUpload ? 'dashboard' : tab;
 
   // Default tahun: jika URL tidak menyebut tahun, otomatis ke tahun yang punya data submissions
   useEffect(() => {
@@ -159,7 +162,7 @@ export default function RenjaPerubahan() {
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setShowHelp(true)}><HelpCircle className="w-3.5 h-3.5 mr-1" /> Bantuan</Button>
-            <Button variant="outline" size="sm" onClick={openAudit}><History className="w-3.5 h-3.5 mr-1" /> Riwayat Aktivitas</Button>
+            {isVerif && <Button variant="outline" size="sm" onClick={openAudit}><History className="w-3.5 h-3.5 mr-1" /> Riwayat Aktivitas</Button>}
             <Button variant="outline" size="sm" onClick={openNotif}><Bell className="w-3.5 h-3.5 mr-1" /> Notifikasi{notifList.filter(n => !n.is_read).length > 0 ? ` (${notifList.filter(n => !n.is_read).length})` : ''}</Button>
           </div>
         </div>
@@ -189,11 +192,11 @@ export default function RenjaPerubahan() {
       </div>
 
       {/* Tabs */}
-      <Tabs value={tab} onValueChange={setTabAndUrl}>
+      <Tabs value={activeTab} onValueChange={setTabAndUrl}>
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1 rounded-xl overflow-x-auto">
           <TabsTrigger value="dashboard" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">1. Dashboard Renja Perubahan</TabsTrigger>
           <TabsTrigger value="acuan" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">2. Dokumen Acuan</TabsTrigger>
-          <TabsTrigger value="upload" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">3. Upload Renja Perubahan Biro</TabsTrigger>
+          {bolehUpload && <TabsTrigger value="upload" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">3. Upload Renja Perubahan Biro</TabsTrigger>}
           <TabsTrigger value="hasil" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">4. Hasil Pemeriksaan</TabsTrigger>
           <TabsTrigger value="setda" className="text-xs px-4 py-2 data-[state=active]:bg-card whitespace-nowrap">5. Renja Perubahan Setda</TabsTrigger>
         </TabsList>
@@ -204,14 +207,16 @@ export default function RenjaPerubahan() {
         <TabsContent value="acuan" className="mt-4">
           <DokumenAcuanTab tahun={tahun} refreshKey={refreshKey} canManage={isAdminLike} />
         </TabsContent>
-        <TabsContent value="upload" className="mt-4">
-          <UploadTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} isAdminLike={isAdminLike} initialBiro={urlBiro} />
-        </TabsContent>
+        {bolehUpload && (
+          <TabsContent value="upload" className="mt-4">
+            <UploadTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} isAdminLike={isAdminLike} initialBiro={urlBiro} />
+          </TabsContent>
+        )}
         <TabsContent value="hasil" className="mt-4">
           <HasilPemeriksaanTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} isVerif={isVerif} isAdminLike={isAdminLike} initialBiro={urlBiro} initialVersion={urlVersi} />
         </TabsContent>
         <TabsContent value="setda" className="mt-4">
-          <SetdaTab tahun={tahun} refreshKey={refreshKey} role={role} isAdminLike={isAdminLike} isVerif={isVerif} />
+          <SetdaTab tahun={tahun} refreshKey={refreshKey} role={role} isAdminLike={isAdminLike} isVerif={bolehKelolaSetda} canCompile={bolehKelolaSetda} />
         </TabsContent>
       </Tabs>
 

@@ -7,7 +7,6 @@ import {
 
 import { cn } from '@/lib/utils';
 import { api } from '@/api/client';
-import { useAuth } from '@/lib/AuthContext';
 import { usePreviewRole } from '@/lib/PreviewRoleContext';
 
 // Roles yang termasuk "biro pengusul"
@@ -23,12 +22,13 @@ const navItems = [
   { label: 'Renja Perubahan', icon: GitBranch, path: '/perubahan', roles: ['admin', 'kabag', ...VERIF_ROLES, 'pimpinan', ...BIRO_ROLES], notif: true },
   { label: 'Master Biro', icon: BookOpen, path: '/master-biro', roles: ['admin', 'kabag'] },
   { label: 'Periode Renja', icon: CalendarRange, path: '/periode', roles: ['admin', 'kabag'] },
-  { label: 'Kelola Pengguna', icon: Users, path: '/pengguna', roles: ['admin', 'kabag'] },
+  { label: 'Kelola Pengguna', icon: Users, path: '/pengguna', roles: ['admin'] },
 ];
 
 const PREVIEW_ROLES = [
   { value: 'kabag', label: 'Kepala Bagian (Kabag)' },
   { value: 'reviewer', label: 'Reviewer' },
+  { value: 'verifikator', label: 'Verifikator Utama' },
   { value: 'verifikator_1', label: 'Verifikator 1' },
   { value: 'verifikator_2', label: 'Verifikator 2' },
   { value: 'verifikator_3', label: 'Verifikator 3' },

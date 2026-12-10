@@ -10,10 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Upload, Loader2, CheckCircle2, X, AlertCircle, FileText, History, ExternalLink, Bot, Trash2 } from 'lucide-react';
+import { Upload, Loader2, CheckCircle2, X, FileText, History, ExternalLink, Bot, Trash2 } from 'lucide-react';
 import { getFileUrl } from '@/lib/utils';
 import { toast } from 'sonner';
 import TahunSelect from '@/components/TahunSelect';
+import { filterBiroByRole } from '@/lib/roleAccess';
 
 const STAGE_OPTIONS = [
   { value: 'rancangan_perubahan', label: 'Rancangan Perubahan Renja' },
@@ -50,6 +51,7 @@ export default function UploadTab({ tahun, refreshKey, role, biroSaya, isAdminLi
   const [riwayatOpen, setRiwayatOpen] = useState(false);
   const [deleteVersion, setDeleteVersion] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
+  const visibleBiroList = filterBiroByRole(role, biroList);
 
   useEffect(() => {
     api.list('biro').then(r => setBiroList(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
@@ -175,7 +177,7 @@ export default function UploadTab({ tahun, refreshKey, role, biroSaya, isAdminLi
                 <Select value={selectedBiro} onValueChange={setSelectedBiro} disabled={role?.startsWith('biro_')}>
                   <SelectTrigger><SelectValue placeholder="Pilih biro" /></SelectTrigger>
                   <SelectContent>
-                    {biroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}
+                    {visibleBiroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

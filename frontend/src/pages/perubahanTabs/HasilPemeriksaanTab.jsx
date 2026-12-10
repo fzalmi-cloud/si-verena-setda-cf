@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { FileSearch, Bot, Loader2, AlertTriangle, CheckCircle2, RotateCcw, ShieldCheck, Download, FileText, GitCompare, Search } from 'lucide-react';
+import { FileSearch, Bot, Loader2, AlertTriangle, RotateCcw, ShieldCheck, Download, FileText, GitCompare, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import TahunSelect from '@/components/TahunSelect';
 import { exportHasilDOCX, exportHasilPDF, exportHasilXLSX } from './exportUtils';
+import { filterBiroByRole } from '@/lib/roleAccess';
 
 const SEV_LABEL = { kritis: 'KRITIS', mayor: 'MAYOR', minor: 'MINOR', informasi: 'REDAKSIONAL' };
 const SEV_CLS = {
@@ -46,6 +47,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
   const [compareData, setCompareData] = useState(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const visibleBiroList = filterBiroByRole(role, biroList);
 
   useEffect(() => {
     api.list('biro').then(r => setBiroList(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
@@ -192,7 +194,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
           <label className="text-xs font-medium text-muted-foreground">Biro</label>
           <Select value={selectedBiro} onValueChange={setSelectedBiro} disabled={role?.startsWith('biro_')}>
             <SelectTrigger><SelectValue placeholder="Pilih biro" /></SelectTrigger>
-            <SelectContent>{biroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}</SelectContent>
+            <SelectContent>{visibleBiroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="space-y-1 min-w-[120px]">
@@ -243,10 +245,12 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
               <p className="text-xs text-muted-foreground">Status: {submission?.status || 'belum_upload'} · Skor: <strong>{submission?.score ?? stats.skor}</strong>/{stats.skor}</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={runPeriksa} disabled={periksaBusy || !selectedVersion}>
-                {periksaBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Bot className="w-4 h-4 mr-2" />}
-                {periksaBusy ? `AI: ${periksaStep}...` : 'PERIKSA DOKUMEN'}
-              </Button>
+              {isVerif && (
+                <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={runPeriksa} disabled={periksaBusy || !selectedVersion}>
+                  {periksaBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Bot className="w-4 h-4 mr-2" />}
+                  {periksaBusy ? `AI: ${periksaStep}...` : 'PERIKSA DOKUMEN'}
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={runCompare} disabled={!selectedVersion}><GitCompare className="w-4 h-4 mr-2" /> Bandingkan Versi</Button>
               <Button size="sm" variant="outline" onClick={() => exportHasilDOCX({ identitas, findings, skor: { skor_total: submission?.score ?? stats.skor, level_kesiapan: stats.level } })} disabled={findings.length === 0}><FileText className="w-4 h-4 mr-2" /> DOCX</Button>
               <Button size="sm" variant="outline" onClick={() => exportHasilPDF({ identitas, findings, skor: { skor_total: submission?.score ?? stats.skor, level_kesiapan: stats.level } })} disabled={findings.length === 0}><Download className="w-4 h-4 mr-2" /> PDF</Button>
@@ -291,7 +295,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
         filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border rounded-xl">
             <FileSearch className="w-10 h-10 mx-auto mb-2 opacity-30" />
-            <p className="text-sm">{findings.length === 0 ? 'Belum ada temuan. Klik "PERIKSA DOKUMEN" untuk menjalankan pemeriksaan AI.' : 'Tidak ada temuan sesuai filter.'}</p>
+            <p className="text-sm">{findings.length === 0 ? (isVerif ? 'Belum ada temuan. Klik "PERIKSA DOKUMEN" untuk menjalankan pemeriksaan AI.' : 'Belum ada hasil pemeriksaan dari verifikator.') : 'Tidak ada temuan sesuai filter.'}</p>
           </div>
         ) : (
           <div className="bg-card border border-border rounded-xl overflow-hidden">

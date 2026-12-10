@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Bindings } from '../index';
+import { addBiroScope, assertBiroAccess, getJwtPayload } from '../middleware/rbac';
 
 export const dokumenRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -13,12 +14,11 @@ dokumenRoutes.get('/', async (c) => {
   const offset = parseInt(c.req.query('offset') || '0');
 
   let query = 'SELECT * FROM dokumen_renja WHERE 1=1';
-  const params: any[] = [];
-
-  if (namaBiro) {
-    query += ' AND nama_biro = ?';
-    params.push(namaBiro);
-  }
+  let params: any[] = [];
+  const scoped = addBiroScope(query, params, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  query = scoped.query;
+  params = scoped.params;
   if (tahun) {
     query += ' AND periode_tahun = ?';
     params.push(parseInt(tahun));
@@ -39,12 +39,10 @@ dokumenRoutes.get('/', async (c) => {
   
   // Get total count
   let countQuery = 'SELECT COUNT(*) as total FROM dokumen_renja WHERE 1=1';
-  const countParams: any[] = [];
-  
-  if (namaBiro) {
-    countQuery += ' AND nama_biro = ?';
-    countParams.push(namaBiro);
-  }
+  let countParams: any[] = [];
+  const countScoped = addBiroScope(countQuery, countParams, getJwtPayload(c), namaBiro);
+  countQuery = countScoped.query;
+  countParams = countScoped.params;
   if (tahun) {
     countQuery += ' AND periode_tahun = ?';
     countParams.push(parseInt(tahun));
@@ -79,6 +77,8 @@ dokumenRoutes.get('/:id', async (c) => {
   if (!dokumen) {
     return c.json({ error: 'Dokumen tidak ditemukan' }, 404);
   }
+  const denied = assertBiroAccess(c, (dokumen as any).nama_biro);
+  if (denied) return denied;
 
   return c.json(dokumen);
 });
@@ -116,6 +116,8 @@ async function logRiwayatRevisi(c: any, body: any, newId: string) {
 dokumenRoutes.post('/', async (c) => {
   try {
     const body = await c.req.json();
+    const denied = assertBiroAccess(c, body.nama_biro);
+    if (denied) return denied;
     const id = crypto.randomUUID();
     // Versi dokumen: dihormati dari request bila valid, selain itu default 1
     const versi = body.versi != null && Number(body.versi) > 0 ? Number(body.versi) : 1;
@@ -162,6 +164,8 @@ dokumenRoutes.post('/bulk', async (c) => {
     const failed: { nama?: string; error: string }[] = [];
 
     for (const body of items) {
+      const denied = assertBiroAccess(c, body.nama_biro);
+      if (denied) return denied;
       const id = crypto.randomUUID();
       // Versi dokumen: dihormati dari request bila valid, selain itu default 1
       const versi = body.versi != null && Number(body.versi) > 0 ? Number(body.versi) : 1;
@@ -218,9 +222,11 @@ dokumenRoutes.post('/bulk-delete', async (c) => {
 
     for (const id of ids) {
       const dok: any = await c.env.DB.prepare(
-        'SELECT id, file_key FROM dokumen_renja WHERE id = ?'
+        'SELECT id, file_key, nama_biro FROM dokumen_renja WHERE id = ?'
       ).bind(id).first();
       if (!dok) { notFound.push(id); continue; }
+      const denied = assertBiroAccess(c, dok.nama_biro);
+      if (denied) return denied;
 
       // Hapus dependensi DULU (FK constraint): hasil pemeriksaan + referensi parent
       await c.env.DB.prepare('DELETE FROM hasil_pemeriksaan WHERE dokumen_renja_id = ?').bind(id).run();
@@ -261,6 +267,12 @@ dokumenRoutes.put('/bulk', async (c) => {
     }
     if (sets.length === 1) {
       return c.json({ error: 'Tidak ada field yang diupdate' }, 400);
+    }
+
+    for (const id of ids) {
+      const row: any = await c.env.DB.prepare('SELECT nama_biro FROM dokumen_renja WHERE id = ?').bind(id).first();
+      const denied = assertBiroAccess(c, row?.nama_biro);
+      if (denied) return denied;
     }
 
     let updated = 0;

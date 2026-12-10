@@ -14,6 +14,8 @@ import Dashboard from '@/pages/Dashboard';
 
 import AppLayout from '@/components/layout/AppLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import RoleGuard from '@/components/RoleGuard';
+import { ADMIN_ROLES, MANAGER_ROLES, OPERATOR_ROLES, SETDA_EDITOR_ROLES, VERIFICATION_ROLES } from '@/lib/roleAccess';
 import Pemeriksaan from '@/pages/StatusPemeriksaan';
 import HasilVerifikasi from '@/pages/HasilVerifikasi';
 import RiwayatRevisi from '@/pages/RiwayatRevisi';
@@ -56,23 +58,23 @@ function App() {
                 <Route path="/status-pemeriksaan" element={<Pemeriksaan />} />
                 <Route path="/hasil" element={<HasilVerifikasi />} />
                 <Route path="/riwayat" element={<RiwayatRevisi />} />
-                <Route path="/master-biro" element={<MasterBiro />} />
-                <Route path="/periode" element={<PeriodeRenja />} />
+                <Route path="/master-biro" element={<RoleGuard roles={MANAGER_ROLES}><MasterBiro /></RoleGuard>} />
+                <Route path="/periode" element={<RoleGuard roles={MANAGER_ROLES}><PeriodeRenja /></RoleGuard>} />
                 <Route path="/profil" element={<Profil />} />
                 <Route path="/perubahan" element={<RenjaPerubahan />} />
-                <Route path="/pengguna" element={<KelolaPengguna />} />
-                <Route path="/upload-renja" element={<UploadRenja />} />
-                <Route path="/upload-revisi" element={<UploadRevisi />} />
-                <Route path="/catatan-bappeda" element={<CatatanVerifikasiBappeda />} />
-                <Route path="/file-referensi" element={<FileReferensi />} />
-                <Route path="/dokumen-diunggah" element={<DokumenDiunggah />} />
-                <Route path="/penyusunan" element={<DashboardPenyusunan />} />
-                <Route path="/penyusunan/kompilasi" element={<KompilasiRenjaBiro />} />
-                <Route path="/penyusunan/validasi" element={<ValidasiDataSumber />} />
-                <Route path="/penyusunan/generate" element={<GenerateDraft />} />
-                <Route path="/penyusunan/editor/:id" element={<EditorDraft />} />
-                <Route path="/penyusunan/riwayat" element={<RiwayatDraft />} />
-                <Route path="/penyusunan/export" element={<ExportDokumen />} />
+                <Route path="/pengguna" element={<RoleGuard roles={ADMIN_ROLES}><KelolaPengguna /></RoleGuard>} />
+                <Route path="/upload-renja" element={<RoleGuard roles={OPERATOR_ROLES}><UploadRenja /></RoleGuard>} />
+                <Route path="/upload-revisi" element={<RoleGuard roles={OPERATOR_ROLES}><UploadRevisi /></RoleGuard>} />
+                <Route path="/catatan-bappeda" element={<RoleGuard roles={MANAGER_ROLES}><CatatanVerifikasiBappeda /></RoleGuard>} />
+                <Route path="/file-referensi" element={<RoleGuard roles={MANAGER_ROLES}><FileReferensi /></RoleGuard>} />
+                <Route path="/dokumen-diunggah" element={<RoleGuard roles={VERIFICATION_ROLES}><DokumenDiunggah /></RoleGuard>} />
+                <Route path="/penyusunan" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><DashboardPenyusunan /></RoleGuard>} />
+                <Route path="/penyusunan/kompilasi" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><KompilasiRenjaBiro /></RoleGuard>} />
+                <Route path="/penyusunan/validasi" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><ValidasiDataSumber /></RoleGuard>} />
+                <Route path="/penyusunan/generate" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><GenerateDraft /></RoleGuard>} />
+                <Route path="/penyusunan/editor/:id" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><EditorDraft /></RoleGuard>} />
+                <Route path="/penyusunan/riwayat" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><RiwayatDraft /></RoleGuard>} />
+                <Route path="/penyusunan/export" element={<RoleGuard roles={SETDA_EDITOR_ROLES}><ExportDokumen /></RoleGuard>} />
               </Route>
             </Route>
 

@@ -3,6 +3,7 @@ import type { Bindings } from '../index';
 import { getLLMProvider } from '../llm/provider';
 import { extractTextFromR2 } from '../storage/extract';
 import { renderReturnedEmail } from '../mailTemplates';
+import { addBiroScope, assertBiroAccess, BIRO_ROLES, getAllowedBiroNames, getJwtPayload, VERIFIER_ROLES } from '../middleware/rbac';
 
 // ══════════════════════════════════════════════════════════════════
 // MODUL RENJA PERUBAHAN — SI-VERENA
@@ -66,13 +67,20 @@ perubahanRoutes.get('/dashboard', async (c) => {
     "SELECT * FROM periode_renja WHERE tahun = ? AND jenis = 'perubahan'"
   ).bind(year).all();
 
-  const subByBiro: Record<string, any> = {};
-  (subs as any[]).forEach(s => { subByBiro[s.nama_biro] = s; });
+  const allowedBiros = getAllowedBiroNames(getJwtPayload(c));
+  const visibleSubs = allowedBiros === null ? (subs as any[]) : (subs as any[]).filter(s => allowedBiros.includes(s.nama_biro));
+  const visibleFindings = allowedBiros === null ? (findings as any[]) : (findings as any[]).filter(f => allowedBiros.includes(f.nama_biro));
+  const visibleBiros = allowedBiros === null ? (biros as any[]) : (biros as any[]).filter(b => allowedBiros.includes(b.nama_biro));
+  const visibleSubmissionIds = new Set(visibleSubs.map(s => s.id));
+  const visibleVersions = allowedBiros === null ? (versions as any[]) : (versions as any[]).filter(v => visibleSubmissionIds.has(v.submission_id));
 
-  const monitoring = (biros as any[]).map(b => {
+  const subByBiro: Record<string, any> = {};
+  visibleSubs.forEach(s => { subByBiro[s.nama_biro] = s; });
+
+  const monitoring = visibleBiros.map(b => {
     const sub: any = subByBiro[b.nama_biro];
-    const biroFindings = (findings as any[]).filter(f => f.nama_biro === b.nama_biro);
-    const biroVersions = (versions as any[]).filter(v => {
+    const biroFindings = visibleFindings.filter(f => f.nama_biro === b.nama_biro);
+    const biroVersions = visibleVersions.filter(v => {
       const s: any = subByBiro[b.nama_biro];
       return s && v.submission_id === s.id;
     });
@@ -130,13 +138,13 @@ perubahanRoutes.get('/dashboard', async (c) => {
     totalBiro, sudahUpload, belumUpload, sedangDiproses, perluPerbaikan,
     sudahDiperbaiki, menungguVerif, final,
     progress,
-    totalTemuan: (findings as any[]).length,
-    kritis: (findings as any[]).filter(f => f.severity === 'kritis').length,
-    mayor: (findings as any[]).filter(f => f.severity === 'mayor').length,
-    minor: (findings as any[]).filter(f => f.severity === 'minor').length,
-    informasi: (findings as any[]).filter(f => f.severity === 'informasi').length,
-    temuan_terbuka: (findings as any[]).filter(f => ['terbuka', 'diduga_diperbaiki', 'dibuka_kembali'].includes(f.status)).length,
-    temuan_selesai: (findings as any[]).filter(f => ['selesai', 'ditutup'].includes(f.status)).length,
+    totalTemuan: visibleFindings.length,
+    kritis: visibleFindings.filter(f => f.severity === 'kritis').length,
+    mayor: visibleFindings.filter(f => f.severity === 'mayor').length,
+    minor: visibleFindings.filter(f => f.severity === 'minor').length,
+    informasi: visibleFindings.filter(f => f.severity === 'informasi').length,
+    temuan_terbuka: visibleFindings.filter(f => ['terbuka', 'diduga_diperbaiki', 'dibuka_kembali'].includes(f.status)).length,
+    temuan_selesai: visibleFindings.filter(f => ['selesai', 'ditutup'].includes(f.status)).length,
     periode: (periode as any[])[0] || null,
   };
 
@@ -216,9 +224,12 @@ perubahanRoutes.get('/submissions', async (c) => {
   const year = c.req.query('year');
   const namaBiro = c.req.query('nama_biro');
   let q = 'SELECT * FROM renja_perubahan_submissions WHERE 1=1';
-  const p: any[] = [];
+  let p: any[] = [];
   if (year) { q += ' AND year = ?'; p.push(parseInt(year)); }
-  if (namaBiro) { q += ' AND nama_biro = ?'; p.push(namaBiro); }
+  const scoped = addBiroScope(q, p, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  q = scoped.query;
+  p = scoped.params;
   q += ' ORDER BY nama_biro ASC';
   const { results } = await c.env.DB.prepare(q).bind(...p).all();
   return c.json({ data: results });
@@ -226,6 +237,8 @@ perubahanRoutes.get('/submissions', async (c) => {
 
 perubahanRoutes.post('/submissions', async (c) => {
   const body = await c.req.json();
+  const denied = assertBiroAccess(c, body.nama_biro);
+  if (denied) return denied;
   const existing: any = await c.env.DB.prepare(
     'SELECT * FROM renja_perubahan_submissions WHERE nama_biro = ? AND year = ?'
   ).bind(body.nama_biro, body.year).first();
@@ -348,12 +361,26 @@ perubahanRoutes.post('/submissions/:id/final', async (c) => {
 perubahanRoutes.get('/versions', async (c) => {
   const submissionId = c.req.query('submission_id');
   const year = c.req.query('year');
+  const payload = getJwtPayload(c);
+  const allowedBiros = getAllowedBiroNames(payload);
   let q = 'SELECT * FROM renja_perubahan_versions WHERE 1=1';
   const p: any[] = [];
-  if (submissionId) { q += ' AND submission_id = ?'; p.push(submissionId); }
+  if (submissionId) {
+    const sub: any = await c.env.DB.prepare('SELECT nama_biro FROM renja_perubahan_submissions WHERE id = ?').bind(submissionId).first();
+    const denied = assertBiroAccess(c, sub?.nama_biro);
+    if (denied) return denied;
+    q += ' AND submission_id = ?'; p.push(submissionId);
+  }
   if (year) {
     q += ' AND submission_id IN (SELECT id FROM renja_perubahan_submissions WHERE year = ?)';
     p.push(parseInt(year));
+  }
+  if (allowedBiros !== null && !submissionId) {
+    if (allowedBiros.length === 0) q += ' AND 1=0';
+    else {
+      q += ` AND submission_id IN (SELECT id FROM renja_perubahan_submissions WHERE nama_biro IN (${allowedBiros.map(() => '?').join(',')}))`;
+      p.push(...allowedBiros);
+    }
   }
   q += ' ORDER BY version_number DESC';
   const { results } = await c.env.DB.prepare(q).bind(...p).all();
@@ -463,10 +490,13 @@ perubahanRoutes.get('/findings', async (c) => {
   const severity = c.req.query('severity');
   const status = c.req.query('status');
   let q = 'SELECT * FROM renja_perubahan_findings WHERE 1=1';
-  const p: any[] = [];
+  let p: any[] = [];
   if (submissionId) { q += ' AND submission_id = ?'; p.push(submissionId); }
   if (versionId) { q += ' AND version_id = ?'; p.push(versionId); }
-  if (namaBiro) { q += ' AND nama_biro = ?'; p.push(namaBiro); }
+  const scoped = addBiroScope(q, p, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  q = scoped.query;
+  p = scoped.params;
   if (year) { q += ' AND year = ?'; p.push(parseInt(year)); }
   if (severity) { q += ' AND severity = ?'; p.push(severity); }
   if (status) { q += ' AND status = ?'; p.push(status); }
@@ -536,6 +566,9 @@ perubahanRoutes.get('/compare', async (c) => {
   const versionId = c.req.query('version_id');
   const version: any = await c.env.DB.prepare('SELECT * FROM renja_perubahan_versions WHERE id = ?').bind(versionId).first();
   if (!version) return c.json({ error: 'Versi tidak ditemukan' }, 404);
+  const subAccess: any = await c.env.DB.prepare('SELECT nama_biro FROM renja_perubahan_submissions WHERE id = ?').bind(version.submission_id).first();
+  const denied = assertBiroAccess(c, subAccess?.nama_biro);
+  if (denied) return denied;
   const prevVersion: any = await c.env.DB.prepare(
     'SELECT * FROM renja_perubahan_versions WHERE submission_id = ? AND version_number < ? ORDER BY version_number DESC LIMIT 1'
   ).bind(version.submission_id, version.version_number).first();
@@ -1327,13 +1360,20 @@ perubahanRoutes.post('/setda/:id/approve', async (c) => {
 
 // ══════════════ NOTIFIKASI & AUDIT ══════════════
 perubahanRoutes.get('/notifications', async (c) => {
-  const role = c.req.query('role');
-  const namaBiro = c.req.query('nama_biro');
+  const payload = getJwtPayload(c);
+  const role = payload?.role || '';
+  const normalizedRole = BIRO_ROLES.includes(role) ? 'biro' : VERIFIER_ROLES.includes(role) ? 'verifikator' : role;
+  const allowedBiros = getAllowedBiroNames(payload);
   const limit = parseInt(c.req.query('limit') || '50');
-  let q = 'SELECT * FROM renja_perubahan_notifications WHERE 1=1';
-  const p: any[] = [];
-  if (role) { q += ' AND (target_role = ? OR target_role = \'\')'; p.push(role); }
-  if (namaBiro) { q += ' AND (nama_biro = ? OR nama_biro = \'\')'; p.push(namaBiro); }
+  let q = 'SELECT * FROM renja_perubahan_notifications WHERE (target_role IN (?, ?) OR target_role = \'\')';
+  const p: any[] = [role, normalizedRole];
+  if (allowedBiros !== null) {
+    if (allowedBiros.length === 0) q += " AND nama_biro = ''";
+    else {
+      q += ` AND (nama_biro = '' OR nama_biro IN (${allowedBiros.map(() => '?').join(',')}))`;
+      p.push(...allowedBiros);
+    }
+  }
   q += ' ORDER BY created_at DESC LIMIT ?';
   p.push(limit);
   const { results } = await c.env.DB.prepare(q).bind(...p).all();
@@ -1346,6 +1386,8 @@ perubahanRoutes.post('/notifications/:id/read', async (c) => {
 });
 
 perubahanRoutes.get('/audit', async (c) => {
+  const role = getJwtPayload(c)?.role;
+  if (!VERIFIER_ROLES.includes(role)) return c.json({ error: 'Akses ditolak untuk role ini' }, 403);
   const limit = parseInt(c.req.query('limit') || '100');
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?'

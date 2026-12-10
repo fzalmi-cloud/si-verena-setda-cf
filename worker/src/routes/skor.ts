@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Bindings } from '../index';
+import { addBiroScope, assertBiroAccess, getJwtPayload } from '../middleware/rbac';
 
 export const skorRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -12,12 +13,11 @@ skorRoutes.get('/', async (c) => {
   const offset = parseInt(c.req.query('offset') || '0');
 
   let query = 'SELECT * FROM skor_dokumen WHERE 1=1';
-  const params: any[] = [];
-
-  if (namaBiro) {
-    query += ' AND nama_biro = ?';
-    params.push(namaBiro);
-  }
+  let params: any[] = [];
+  const scoped = addBiroScope(query, params, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  query = scoped.query;
+  params = scoped.params;
   if (tahun) {
     query += ' AND periode_tahun = ?';
     params.push(parseInt(tahun));
@@ -46,6 +46,8 @@ skorRoutes.get('/:id', async (c) => {
   if (!skor) {
     return c.json({ error: 'Skor tidak ditemukan' }, 404);
   }
+  const denied = assertBiroAccess(c, (skor as any).nama_biro);
+  if (denied) return denied;
 
   return c.json(skor);
 });
@@ -54,6 +56,8 @@ skorRoutes.get('/:id', async (c) => {
 skorRoutes.post('/', async (c) => {
   try {
     const body = await c.req.json();
+    const denied = assertBiroAccess(c, body.nama_biro);
+    if (denied) return denied;
     const id = crypto.randomUUID();
 
     // Gunakan skor total dari frontend jika ada (berdasarkan bobot yang benar),
@@ -181,6 +185,11 @@ skorRoutes.post('/bulk-delete', async (c) => {
     if (!Array.isArray(ids) || ids.length === 0) {
       return c.json({ error: 'ids wajib berupa array non-kosong' }, 400);
     }
+    for (const id of ids) {
+      const row: any = await c.env.DB.prepare('SELECT nama_biro FROM skor_dokumen WHERE id = ?').bind(id).first();
+      const denied = assertBiroAccess(c, row?.nama_biro);
+      if (denied) return denied;
+    }
     let deleted = 0;
     for (const id of ids) {
       await c.env.DB.prepare('DELETE FROM skor_dokumen WHERE id = ?').bind(id).run();
@@ -196,6 +205,8 @@ skorRoutes.post('/bulk-delete', async (c) => {
 skorRoutes.post('/reset', async (c) => {
   try {
     const { nama_biro, tahun } = await c.req.json();
+    const denied = assertBiroAccess(c, nama_biro);
+    if (denied) return denied;
     if (!nama_biro || !tahun) {
       return c.json({ error: 'nama_biro dan tahun wajib diisi' }, 400);
     }

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { authMiddleware } from './middleware/auth';
+import { apiAuthorizationMiddleware } from './middleware/rbac';
 import { authRoutes, userRoutes } from './routes/auth';
 import { dokumenRoutes } from './routes/dokumen';
 import { pemeriksaanRoutes } from './routes/pemeriksaan';
@@ -70,8 +71,9 @@ app.get('/api/files/*', async (c) => {
   }
 });
 
-// Protected routes — WAJIB auth (semua route di bawah sini)
+// Protected routes — WAJIB auth + otorisasi mutasi berbasis role
 app.use('/api/*', authMiddleware);
+app.use('/api/*', apiAuthorizationMiddleware);
 app.route('/api/dokumen', dokumenRoutes);
 app.route('/api/dokumenrenja', dokumenRoutes);     // alias frontend
 app.route('/api/pemeriksaan', pemeriksaanRoutes);

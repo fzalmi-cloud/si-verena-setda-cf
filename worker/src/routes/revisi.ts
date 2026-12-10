@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Bindings } from '../index';
+import { addBiroScope, assertBiroAccess, getJwtPayload } from '../middleware/rbac';
 
 export const revisiRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -11,12 +12,11 @@ revisiRoutes.get('/', async (c) => {
   const offset = parseInt(c.req.query('offset') || '0');
 
   let query = 'SELECT * FROM riwayat_revisi WHERE 1=1';
-  const params: any[] = [];
-
-  if (namaBiro) {
-    query += ' AND nama_biro = ?';
-    params.push(namaBiro);
-  }
+  let params: any[] = [];
+  const scoped = addBiroScope(query, params, getJwtPayload(c), namaBiro);
+  if (scoped.denied) return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+  query = scoped.query;
+  params = scoped.params;
   if (tahun) {
     query += ' AND periode_tahun = ?';
     params.push(parseInt(tahun));
@@ -41,6 +41,8 @@ revisiRoutes.get('/:id', async (c) => {
   if (!revisi) {
     return c.json({ error: 'Riwayat revisi tidak ditemukan' }, 404);
   }
+  const denied = assertBiroAccess(c, (revisi as any).nama_biro);
+  if (denied) return denied;
 
   return c.json(revisi);
 });
@@ -48,6 +50,8 @@ revisiRoutes.get('/:id', async (c) => {
 // POST /api/revisi — create riwayat revisi
 revisiRoutes.post('/', async (c) => {
   const body = await c.req.json();
+  const denied = assertBiroAccess(c, body.nama_biro);
+  if (denied) return denied;
   const id = crypto.randomUUID();
 
   await c.env.DB.prepare(

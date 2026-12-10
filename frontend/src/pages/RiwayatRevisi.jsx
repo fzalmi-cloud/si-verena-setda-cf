@@ -3,11 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { getFileUrl } from "@/lib/utils";
-import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/roleAccess';
+import { filterBiroByRole, getSingleBiroForRole, isReadOnlyRole, isRestrictedRole } from '@/lib/roleAccess';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { History, FileText, ExternalLink, Trash2, Loader2 } from 'lucide-react';
+import { History, ExternalLink, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SETDA_NAME } from '@/pages/UploadRenja';
 import { format } from 'date-fns';
@@ -18,6 +18,7 @@ export default function RiwayatRevisi() {
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(null);
   const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role) || '');
+  const readOnly = isReadOnlyRole(role);
 
   const { data: allBiroResp } = useQuery({
     queryKey: ['biro-list'],
@@ -29,7 +30,7 @@ export default function RiwayatRevisi() {
   const { data: dokumenResp } = useQuery({
     queryKey: ['dokumen-riwayat', selectedBiro],
     queryFn: () => selectedBiro
-      ? api.list("dokumenrenja", { limit: 100 })
+      ? api.list("dokumenrenja", { nama_biro: selectedBiro, limit: 100 })
       : { data: [] },
     enabled: !!selectedBiro,
   });
@@ -38,7 +39,7 @@ export default function RiwayatRevisi() {
   const { data: revisiResp } = useQuery({
     queryKey: ['revisi-list', selectedBiro],
     queryFn: () => selectedBiro
-      ? api.list("riwayatrevisi", { limit: 50 })
+      ? api.list("riwayatrevisi", { nama_biro: selectedBiro, limit: 50 })
       : { data: [] },
     enabled: !!selectedBiro,
   });
@@ -127,14 +128,16 @@ export default function RiwayatRevisi() {
                           <ExternalLink className="w-4 h-4 inline" />
                         </a>
                       )}
-                      <button
-                        title="Hapus riwayat"
-                        className="text-muted-foreground hover:text-destructive transition-colors"
-                        onClick={() => handleDelete(item)}
-                        disabled={deleting === item.id}
-                      >
-                        {deleting === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                      </button>
+                      {!readOnly && (
+                        <button
+                          title="Hapus riwayat"
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          onClick={() => handleDelete(item)}
+                          disabled={deleting === item.id}
+                        >
+                          {deleting === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
