@@ -50,6 +50,33 @@ jobs:
             exit $code
           fi
 
+      - name: Ensure file_referensi sort columns (D1 remote)
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          # ALTER TABLE tidak idempotent: jalankan per statement, abaikan "duplicate column name".
+          for sql in \
+            "ALTER TABLE file_referensi ADD COLUMN tahun INTEGER" \
+            "ALTER TABLE file_referensi ADD COLUMN tingkat TEXT" \
+            "CREATE INDEX IF NOT EXISTS idx_file_ref_tahun ON file_referensi(tahun)" \
+            "CREATE INDEX IF NOT EXISTS idx_file_ref_tingkat ON file_referensi(tingkat)"; do
+            out=$(npx wrangler d1 execute si-verena-db --remote --command "$sql" 2>&1)
+            code=$?
+            if [ $code -ne 0 ]; then
+              if echo "$out" | grep -qi "duplicate column name"; then
+                echo "Lewati (kolom sudah ada): $sql"
+              else
+                echo "::error title=D1 file_referensi column failed::$sql — $(echo "$out" | tail -5 | tr '\n' ' ' | cut -c1-600)"
+                exit $code
+              fi
+            else
+              echo "OK: $sql"
+            fi
+          done
+
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:

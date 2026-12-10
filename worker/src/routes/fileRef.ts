@@ -3,10 +3,44 @@ import type { Bindings } from '../index';
 
 export const fileRefRoutes = new Hono<{ Bindings: Bindings }>();
 
-// GET /api/file-ref — list file referensi
+// Urutan jenjang dokumen (makin besar = makin tinggi). Harus sama dengan frontend/src/lib/tingkatDokumen.js
+const TINGKAT_RANK: Record<string, number> = {
+  uud: 100, tap_mpr: 90, uu: 80, pp: 70, perpres: 60, permendagri: 50,
+  perda: 45, pergub: 40, kepgub: 35, se: 30, pedoman: 20, lainnya: 10,
+};
+
+function tingkatRankSql(): string {
+  const cases = Object.entries(TINGKAT_RANK)
+    .map(([key, rank]) => `WHEN '${key}' THEN ${rank}`)
+    .join(' ');
+  return `(CASE tingkat ${cases} ELSE 0 END)`;
+}
+
+function orderByClause(sort?: string | null): string {
+  switch (sort) {
+    case 'tahun_asc':
+      return 'ORDER BY (tahun IS NULL), tahun ASC, created_at DESC';
+    case 'tahun_desc':
+      return 'ORDER BY (tahun IS NULL), tahun DESC, created_at DESC';
+    case 'tingkat_asc':
+      return `ORDER BY (tingkat IS NULL), ${tingkatRankSql()} ASC, tahun DESC, created_at DESC`;
+    case 'created_asc':
+      return 'ORDER BY created_at ASC';
+    case 'created_desc':
+      return 'ORDER BY created_at DESC';
+    case 'tingkat_desc':
+    default:
+      return `ORDER BY (tingkat IS NULL), ${tingkatRankSql()} DESC, tahun DESC, created_at DESC`;
+  }
+}
+
+// GET /api/file-ref — list file referensi (filter tahun/tingkat/jenis + sort)
 fileRefRoutes.get('/', async (c) => {
   const aktif = c.req.query('aktif');
   const jenis = c.req.query('jenis');
+  const tahun = c.req.query('tahun');
+  const tingkat = c.req.query('tingkat');
+  const sort = c.req.query('sort');
   const limit = parseInt(c.req.query('limit') || '100');
   const offset = parseInt(c.req.query('offset') || '0');
 
@@ -21,8 +55,16 @@ fileRefRoutes.get('/', async (c) => {
     query += ' AND jenis = ?';
     params.push(jenis);
   }
+  if (tahun) {
+    query += ' AND tahun = ?';
+    params.push(parseInt(tahun));
+  }
+  if (tingkat) {
+    query += ' AND tingkat = ?';
+    params.push(tingkat);
+  }
 
-  query += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
+  query += ` ${orderByClause(sort)} LIMIT ? OFFSET ?`;
   params.push(limit, offset);
 
   const { results } = await c.env.DB.prepare(query).bind(...params).all();
@@ -53,8 +95,8 @@ fileRefRoutes.post('/', async (c) => {
   // Field opsional WAJIB di-default-kan (?? null). Tanpa ini, saat field tidak
   // dikirim frontend, D1 .bind(undefined) melempar error -> 500 Internal Server Error.
   await c.env.DB.prepare(
-    `INSERT INTO file_referensi (id, judul, deskripsi, jenis, nama_file, file_url, file_key, diunggah_oleh, aktif)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO file_referensi (id, judul, deskripsi, jenis, nama_file, file_url, file_key, diunggah_oleh, aktif, tahun, tingkat)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.judul,
@@ -64,7 +106,9 @@ fileRefRoutes.post('/', async (c) => {
     body.file_url,
     body.file_key ?? null,
     body.diunggah_oleh ?? null,
-    body.aktif !== false ? 1 : 0
+    body.aktif !== false ? 1 : 0,
+    body.tahun != null && body.tahun !== '' ? parseInt(body.tahun) : null,
+    body.tingkat || null
   ).run();
 
   return c.json({ id, ...body }, 201);
@@ -84,8 +128,8 @@ fileRefRoutes.post('/bulk', async (c) => {
     const id = crypto.randomUUID();
     try {
       await c.env.DB.prepare(
-        `INSERT INTO file_referensi (id, judul, deskripsi, jenis, nama_file, file_url, file_key, diunggah_oleh, aktif)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO file_referensi (id, judul, deskripsi, jenis, nama_file, file_url, file_key, diunggah_oleh, aktif, tahun, tingkat)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id,
         item.judul,
@@ -95,7 +139,9 @@ fileRefRoutes.post('/bulk', async (c) => {
         item.file_url,
         item.file_key ?? null,
         item.diunggah_oleh ?? null,
-        item.aktif !== false ? 1 : 0
+        item.aktif !== false ? 1 : 0,
+        item.tahun != null && item.tahun !== '' ? parseInt(item.tahun) : null,
+        item.tingkat || null
       ).run();
       created++;
     } catch (error: any) {
@@ -123,6 +169,9 @@ fileRefRoutes.put('/:id', async (c) => {
       if (key === 'aktif') {
         sets.push(`${key} = ?`);
         params.push(value ? 1 : 0);
+      } else if (key === 'tahun') {
+        sets.push('tahun = ?');
+        params.push(value === '' || value === null ? null : parseInt(String(value)));
       } else {
         sets.push(`${key} = ?`);
         params.push(value);

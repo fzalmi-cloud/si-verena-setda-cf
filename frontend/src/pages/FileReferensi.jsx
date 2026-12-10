@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useUpload } from '@/hooks/useUpload';
@@ -14,6 +14,9 @@ import CatatanBappedaSection from '@/components/verifikasi/CatatanBappedaSection
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 import { invalidateDataViews } from '@/lib/dataSync';
+import { TINGKAT_DOKUMEN, TINGKAT_LABEL, SORT_OPTIONS, sortFiles } from '@/lib/tingkatDokumen';
+import { Input } from '@/components/ui/input';
+import { ArrowUpDown, Filter } from 'lucide-react';
 
 const JENIS_LABELS = {
   pedoman_renja: { label: 'Pedoman Renja', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -43,15 +46,32 @@ export default function FileReferensi() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedFiles, setSelectedFiles] = useState([]); // { file, name, size }
   const [batchJenis, setBatchJenis] = useState('pedoman_renja');
+  const [batchTingkat, setBatchTingkat] = useState('perpres');
+  const [batchTahun, setBatchTahun] = useState('');
+  const [sortBy, setSortBy] = useState('tingkat_desc');
+  const [filterTingkat, setFilterTingkat] = useState('semua');
+  const [filterTahun, setFilterTahun] = useState('semua');
   const [batchDeskripsi, setBatchDeskripsi] = useState('');
   const [uploadingNow, setUploadingNow] = useState(false);
   const [uploadStatus, setUploadStatus] = useState({}); // name -> 'ok' | 'error'
 
   const { data: fileRefResponse = { data: [] }, isLoading, refetch: refetchFiles } = useQuery({
-    queryKey: ['file-referensi'],
-    queryFn: () => api.list('file-ref', { aktif: 'true', limit: 100 }),
+    queryKey: ['file-referensi', sortBy],
+    queryFn: () => api.list('file-ref', { aktif: 'true', limit: 200, sort: sortBy }),
   });
-  const files = fileRefResponse.data || [];
+  const allFiles = Array.isArray(fileRefResponse?.data) ? fileRefResponse.data : [];
+
+  const tahunTersedia = [...new Set(allFiles.map(f => f.tahun).filter(v => v !== null && v !== undefined && v !== ''))]
+    .map(Number)
+    .sort((a, b) => b - a);
+
+  const files = useMemo(() => {
+    let rows = allFiles;
+    if (filterTingkat !== 'semua') rows = rows.filter(f => (f.tingkat || 'lainnya') === filterTingkat);
+    if (filterTahun !== 'semua') rows = rows.filter(f => String(f.tahun ?? '') === String(filterTahun));
+    // Urutkan ulang di klien agar hasil instan tanpa menunggu server.
+    return sortFiles(rows, sortBy);
+  }, [allFiles, filterTingkat, filterTahun, sortBy]);
 
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete("file-ref", id),
@@ -115,6 +135,8 @@ export default function FileReferensi() {
         judul: autoJudul(f.nama_file),
         deskripsi: batchDeskripsi || undefined,
         jenis: batchJenis,
+        tingkat: batchTingkat || undefined,
+        tahun: batchTahun ? parseInt(batchTahun) : undefined,
         nama_file: f.nama_file,
         file_url: f.file_url,
         file_key: f.file_key,
@@ -199,6 +221,48 @@ export default function FileReferensi() {
         </div>
       </div>
 
+      {/* Kontrol urutan & filter */}
+      {allFiles.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3 bg-card border border-border rounded-xl p-3">
+          <div className="w-56">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
+              <ArrowUpDown className="w-3 h-3" /> Urutkan
+            </label>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-44">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
+              <Filter className="w-3 h-3" /> Jenjang
+            </label>
+            <Select value={filterTingkat} onValueChange={setFilterTingkat}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="semua">Semua jenjang</SelectItem>
+                {TINGKAT_DOKUMEN.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-28">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1 block">Tahun</label>
+            <Select value={filterTahun} onValueChange={setFilterTahun}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="semua">Semua</SelectItem>
+                {tahunTersedia.map(t => <SelectItem key={t} value={String(t)}>{t}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="ml-auto text-xs text-muted-foreground">
+            Menampilkan <strong className="text-foreground">{files.length}</strong> dari {allFiles.length} file
+          </div>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -227,6 +291,16 @@ export default function FileReferensi() {
                     <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${jenisConfig.color}`}>
                       {jenisConfig.label}
                     </span>
+                    {f.tingkat && (
+                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-indigo-50 text-indigo-700 border-indigo-200">
+                        {TINGKAT_LABEL[f.tingkat] || f.tingkat}
+                      </span>
+                    )}
+                    {f.tahun ? (
+                      <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-slate-50 text-slate-700 border-slate-200">
+                        {f.tahun}
+                      </span>
+                    ) : null}
                     {!f.aktif && <span className="text-xs text-muted-foreground">(nonaktif)</span>}
                   </div>
                   {f.deskripsi && <p className="text-xs text-muted-foreground mt-0.5 truncate">{f.deskripsi}</p>}
@@ -314,17 +388,43 @@ export default function FileReferensi() {
             </div>
 
             {/* Jenis (berlaku untuk semua file) */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Jenis <span className="text-xs text-muted-foreground">(berlaku untuk semua file)</span></label>
-              <Select value={batchJenis} onValueChange={setBatchJenis}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {Object.entries(JENIS_LABELS).map(([key, { label }]) => (
-                    <SelectItem key={key} value={key}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Jenis</label>
+                <Select value={batchJenis} onValueChange={setBatchJenis}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(JENIS_LABELS).map(([key, { label }]) => (
+                      <SelectItem key={key} value={key}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Jenjang</label>
+                <Select value={batchTingkat} onValueChange={setBatchTingkat}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {TINGKAT_DOKUMEN.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Tahun Dokumen</label>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  value={batchTahun}
+                  onChange={e => setBatchTahun(e.target.value)}
+                  placeholder="Contoh: 2024"
+                  min={1945}
+                  max={2100}
+                />
+              </div>
             </div>
+            <p className="text-[11px] text-muted-foreground -mt-2">
+              Jenis, jenjang, dan tahun berlaku untuk semua file yang diunggah pada batch ini.
+            </p>
 
             {/* Deskripsi global opsional */}
             <div className="space-y-1.5">

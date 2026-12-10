@@ -130,6 +130,8 @@ CREATE TABLE IF NOT EXISTS file_referensi (
   file_key TEXT,
   diunggah_oleh TEXT,
   aktif INTEGER DEFAULT 1,
+  tahun INTEGER,
+  tingkat TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 
