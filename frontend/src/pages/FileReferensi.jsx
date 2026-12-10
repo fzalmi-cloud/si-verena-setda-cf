@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { BookOpen, Plus, Trash2, FileText, Upload, Loader2, CheckCircle2, X, AlertCircle, ExternalLink, Files, ClipboardList } from 'lucide-react';
+import { BookOpen, Plus, Trash2, FileText, Upload, Loader2, CheckCircle2, X, AlertCircle, ExternalLink, Files, ClipboardList, Pencil } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CatatanBappedaSection from '@/components/verifikasi/CatatanBappedaSection';
 import { toast } from 'sonner';
@@ -51,6 +51,9 @@ export default function FileReferensi() {
   const [sortBy, setSortBy] = useState('tingkat_desc');
   const [filterTingkat, setFilterTingkat] = useState('semua');
   const [filterTahun, setFilterTahun] = useState('semua');
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ judul: '', deskripsi: '', jenis: 'pedoman_renja', tingkat: 'lainnya', tahun: '' });
+  const [savingEdit, setSavingEdit] = useState(false);
   const [batchDeskripsi, setBatchDeskripsi] = useState('');
   const [uploadingNow, setUploadingNow] = useState(false);
   const [uploadStatus, setUploadStatus] = useState({}); // name -> 'ok' | 'error'
@@ -72,6 +75,43 @@ export default function FileReferensi() {
     // Urutkan ulang di klien agar hasil instan tanpa menunggu server.
     return sortFiles(rows, sortBy);
   }, [allFiles, filterTingkat, filterTahun, sortBy]);
+
+  // Ganti nama / ubah detail file referensi yang sudah diunggah
+  const openEdit = (f) => {
+    setRenameTarget(f);
+    setEditForm({
+      judul: f.judul || autoJudul(f.nama_file),
+      deskripsi: f.deskripsi || '',
+      jenis: f.jenis || 'pedoman_renja',
+      tingkat: f.tingkat || 'lainnya',
+      tahun: f.tahun ? String(f.tahun) : '',
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!renameTarget) return;
+    const judul = editForm.judul.trim();
+    if (!judul) { toast.error('Judul tidak boleh kosong'); return; }
+
+    setSavingEdit(true);
+    try {
+      await api.update('file-ref', renameTarget.id, {
+        judul,
+        deskripsi: editForm.deskripsi || null,
+        jenis: editForm.jenis,
+        tingkat: editForm.tingkat || null,
+        tahun: editForm.tahun ? parseInt(editForm.tahun, 10) : null,
+      });
+      invalidateDataViews(queryClient);
+      await refetchFiles();
+      toast.success('Judul file referensi diperbarui');
+      setRenameTarget(null);
+    } catch (err) {
+      toast.error('Gagal menyimpan: ' + err.message);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete("file-ref", id),
@@ -307,6 +347,13 @@ export default function FileReferensi() {
                   <p className="text-xs text-muted-foreground mt-0.5">{f.nama_file}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  <Button
+                    variant="ghost" size="icon" className="h-8 w-8"
+                    title="Ganti nama / ubah detail"
+                    onClick={() => openEdit(f)}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </Button>
                   <a href={getFileUrl(f.file_url)} target="_blank" rel="noopener noreferrer">
                     <Button variant="ghost" size="icon" className="h-8 w-8">
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -442,6 +489,79 @@ export default function FileReferensi() {
             <Button onClick={handleUpload} disabled={uploadingNow || selectedFiles.length === 0}>
               {uploadingNow ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
               {uploadingNow ? `Mengunggah ${selectedFiles.length} file...` : `Upload ${selectedFiles.length || ''} File`.trim()}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Ganti Nama / Ubah Detail */}
+      <Dialog open={!!renameTarget} onOpenChange={(open) => { if (!open && !savingEdit) setRenameTarget(null); }}>
+        <DialogContent className="max-w-lg" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Ganti Nama File Referensi</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Judul <span className="text-destructive">*</span></label>
+              <Input
+                value={editForm.judul}
+                onChange={e => setEditForm(p => ({ ...p, judul: e.target.value }))}
+                placeholder="Contoh: Peraturan Presiden No. 1 Tahun 2024"
+                autoFocus
+              />
+              <p className="text-[11px] text-muted-foreground">Nama file asli tetap: {renameTarget?.nama_file || '-'}</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Jenis</label>
+                <Select value={editForm.jenis} onValueChange={v => setEditForm(p => ({ ...p, jenis: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(JENIS_LABELS).map(([key, { label }]) => (
+                      <SelectItem key={key} value={key}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Jenjang</label>
+                <Select value={editForm.tingkat} onValueChange={v => setEditForm(p => ({ ...p, tingkat: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {TINGKAT_DOKUMEN.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Tahun Dokumen</label>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  value={editForm.tahun}
+                  onChange={e => setEditForm(p => ({ ...p, tahun: e.target.value }))}
+                  placeholder="Contoh: 2024"
+                  min={1945}
+                  max={2100}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Deskripsi <span className="text-xs text-muted-foreground">(opsional)</span></label>
+              <Textarea
+                value={editForm.deskripsi}
+                onChange={e => setEditForm(p => ({ ...p, deskripsi: e.target.value }))}
+                rows={2}
+                placeholder="Keterangan singkat tentang dokumen ini"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={savingEdit}>Batal</Button>
+            <Button onClick={handleSaveEdit} disabled={savingEdit || !editForm.judul.trim()}>
+              {savingEdit ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Pencil className="w-4 h-4 mr-2" />}
+              Simpan Perubahan
             </Button>
           </DialogFooter>
         </DialogContent>

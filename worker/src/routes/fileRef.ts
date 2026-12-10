@@ -172,12 +172,22 @@ fileRefRoutes.put('/:id', async (c) => {
       } else if (key === 'tahun') {
         sets.push('tahun = ?');
         params.push(value === '' || value === null ? null : parseInt(String(value)));
+      } else if (key === 'judul') {
+        const judul = String(value ?? '').trim();
+        if (!judul) return c.json({ error: 'Judul tidak boleh kosong' }, 400);
+        sets.push('judul = ?');
+        params.push(judul);
       } else {
         sets.push(`${key} = ?`);
         params.push(value);
       }
     }
   }
+
+  if (sets.length === 0) return c.json({ error: 'Tidak ada field yang diupdate' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT id FROM file_referensi WHERE id = ?').bind(id).first();
+  if (!existing) return c.json({ error: 'File referensi tidak ditemukan' }, 404);
 
   params.push(id);
 
