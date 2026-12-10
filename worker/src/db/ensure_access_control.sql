@@ -86,3 +86,5 @@ INSERT OR IGNORE INTO role_biro_access (role, nama_biro) VALUES
 ('biro_hukum','Biro Hukum'),('biro_adpem','Biro Administrasi Pembangunan'),('biro_perekonomian','Biro Perekonomian'),
 ('biro_pbj','Biro Pengadaan Barang dan Jasa'),('biro_adpim','Biro Administrasi Pimpinan'),('biro_umum','Biro Umum'),
 ('biro_organisasi','Biro Organisasi');
+
+-- trigger: jalankan ulang seed RBAC (diagnostik)
