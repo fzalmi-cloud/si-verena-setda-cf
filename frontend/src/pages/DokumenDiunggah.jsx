@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { getFileUrl } from "@/lib/utils";
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { FileText, Trash2, Loader2, ExternalLink, Search } from 'lucide-react';
@@ -45,7 +44,7 @@ const STATUS_CONFIG = {
 };
 
 export default function DokumenDiunggah() {
-  const { user } = useAuth();
+  const { user, access, hasPermission } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -71,7 +70,8 @@ export default function DokumenDiunggah() {
   });
   const dokumen = Array.isArray(dokumenResponse?.data) ? dokumenResponse.data : Array.isArray(dokumenResponse) ? dokumenResponse : [];
   const allBiroList = Array.isArray(allBiroResponse?.data) ? allBiroResponse.data : Array.isArray(allBiroResponse) ? allBiroResponse : [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
+  const canDeleteDocs = hasPermission('documents.delete');
 
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete("dokumenrenja", id),
@@ -131,7 +131,7 @@ export default function DokumenDiunggah() {
 
   // Batasi data sesuai role
   const allowedBiroNames = biroList.map(b => b.nama_biro);
-  const dokumenScoped = isRestrictedRole(role)
+  const dokumenScoped = isRestrictedRole(role, access)
     ? dokumen.filter(d => allowedBiroNames.includes(d.nama_biro))
     : dokumen;
 
@@ -203,7 +203,7 @@ export default function DokumenDiunggah() {
           <SelectContent>
             <SelectItem value="semua">Semua Biro/Unit</SelectItem>
             {biroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}
-            {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+            {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
           </SelectContent>
         </Select>
         <Select value={filterJenis} onValueChange={setFilterJenis}>
@@ -237,9 +237,11 @@ export default function DokumenDiunggah() {
             <Button size="sm" variant="outline" onClick={() => setBulkStatusOpen(true)}>
               Ubah Status Terpilih
             </Button>
-            <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => setBulkDeleteOpen(true)}>
-              <Trash2 className="w-3.5 h-3.5 mr-1" /> Hapus Terpilih
-            </Button>
+            {canDeleteDocs && (
+              <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="w-3.5 h-3.5 mr-1" /> Hapus Terpilih
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>Batal Pilih</Button>
           </div>
         </div>
@@ -355,13 +357,15 @@ export default function DokumenDiunggah() {
                               </Button>
                             </a>
                           )}
-                          <Button
-                            variant="ghost" size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => setDeleteTarget(d)}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </Button>
+                          {canDeleteDocs && (
+                            <Button
+                              variant="ghost" size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(d)}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>

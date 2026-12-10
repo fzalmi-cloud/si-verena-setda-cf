@@ -55,7 +55,7 @@ function TableBlock({ rows }) {
   );
 }
 
-export default function SetdaTab({ tahun, refreshKey, role, isAdminLike, isVerif, canCompile = false }) {
+export default function SetdaTab({ tahun, refreshKey, isVerif, canCompile = false }) {
   const [tahunState, setTahunState] = useState(tahun);
   // Sinkronkan tahun dengan header halaman
   useEffect(() => { setTahunState(tahun); }, [tahun]);

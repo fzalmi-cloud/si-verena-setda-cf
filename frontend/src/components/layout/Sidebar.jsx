@@ -2,27 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Users, BookOpen, ChevronLeft, ChevronRight, LogOut, Eye, X,
-  CalendarRange, UserCircle, GitBranch, BookMarked
+  CalendarRange, UserCircle, GitBranch, BookMarked, ShieldCheck
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { api } from '@/api/client';
+import { useAuth } from '@/lib/AuthContext';
 import { usePreviewRole } from '@/lib/PreviewRoleContext';
-
-// Roles yang termasuk "biro pengusul"
-const BIRO_ROLES = ['biro_pengusul', 'biro_pemerintahan', 'biro_kesra', 'biro_hukum', 'biro_adpem', 'biro_perekonomian', 'biro_pbj', 'biro_adpim', 'biro_umum', 'biro_organisasi'];
-// Roles verifikator
-const VERIF_ROLES = ['verifikator', 'verifikator_1', 'verifikator_2', 'verifikator_3'];
+import { getDefaultPermissions } from '@/lib/roleAccess';
 
 // Menu utama — halaman-halaman yang sudah menjadi tab di "Renja (Murni/Awal)"
 // (Dashboard, Upload Renja, Upload Revisi, Pemeriksaan, Hasil Verifikasi,
 //  Riwayat Revisi, Semua Dokumen, File Referensi AI) TIDAK lagi tampil terpisah.
 const navItems = [
-  { label: 'Renja (Murni/Awal)', icon: BookMarked, path: '/renja', roles: ['admin', 'kabag', ...VERIF_ROLES, 'pimpinan', ...BIRO_ROLES] },
-  { label: 'Renja Perubahan', icon: GitBranch, path: '/perubahan', roles: ['admin', 'kabag', ...VERIF_ROLES, 'pimpinan', ...BIRO_ROLES], notif: true },
-  { label: 'Master Biro', icon: BookOpen, path: '/master-biro', roles: ['admin', 'kabag'] },
-  { label: 'Periode Renja', icon: CalendarRange, path: '/periode', roles: ['admin', 'kabag'] },
-  { label: 'Kelola Pengguna', icon: Users, path: '/pengguna', roles: ['admin'] },
+  { label: 'Renja (Murni/Awal)', icon: BookMarked, path: '/renja', permission: 'renja_murni.view' },
+  { label: 'Renja Perubahan', icon: GitBranch, path: '/perubahan', permission: 'renja_perubahan.view', notif: true },
+  { label: 'Master Biro', icon: BookOpen, path: '/master-biro', permission: 'biro.manage' },
+  { label: 'Periode Renja', icon: CalendarRange, path: '/periode', permission: 'period.manage' },
+  { label: 'Kelola Pengguna', icon: Users, path: '/pengguna', permission: 'users.manage' },
+  { label: 'Kelola Hak Akses', icon: ShieldCheck, path: '/hak-akses', permission: 'access.manage' },
 ];
 
 const PREVIEW_ROLES = [
@@ -46,6 +44,7 @@ const PREVIEW_ROLES = [
 
 export default function Sidebar({ collapsed, setCollapsed, user, realUser }) {
   const location = useLocation();
+  const { hasPermission } = useAuth();
   const { previewRole, setPreviewRole, exitPreview } = usePreviewRole();
   const [showRolePicker, setShowRolePicker] = useState(false);
   const [notifCount, setNotifCount] = useState(0);
@@ -68,7 +67,8 @@ export default function Sidebar({ collapsed, setCollapsed, user, realUser }) {
   }, [userRole]);
   const isAdminReal = realUser?.role === 'admin' || realUser?.role === 'kabag' || realUser?.role === 'reviewer';
 
-  const filteredNav = navItems.filter(item => item.roles.includes(navRole));
+  const previewPermissions = previewRole ? getDefaultPermissions(navRole) : null;
+  const filteredNav = navItems.filter(item => previewPermissions ? previewPermissions.includes(item.permission) : hasPermission(item.permission));
 
   return (
     <aside className={cn(

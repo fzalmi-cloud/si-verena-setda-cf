@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { getFileUrl } from "@/lib/utils";
-import { filterBiroByRole, getSingleBiroForRole, isReadOnlyRole, isRestrictedRole } from '@/lib/roleAccess';
+import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/roleAccess';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -13,19 +13,19 @@ import { SETDA_NAME } from '@/pages/UploadRenja';
 import { format } from 'date-fns';
 
 export default function RiwayatRevisi() {
-  const { user } = useAuth();
+  const { user, access, hasPermission } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(null);
-  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role) || '');
-  const readOnly = isReadOnlyRole(role);
+  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
+  const readOnly = !hasPermission('documents.delete');
 
   const { data: allBiroResp } = useQuery({
     queryKey: ['biro-list'],
     queryFn: () => api.list("biro"),
   });
   const allBiroList = Array.isArray(allBiroResp?.data) ? allBiroResp.data : [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: dokumenResp } = useQuery({
     queryKey: ['dokumen-riwayat', selectedBiro],
@@ -83,7 +83,7 @@ export default function RiwayatRevisi() {
               {biroList.map(b => (
                 <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>
               ))}
-              {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+              {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
             </SelectContent>
           </Select>
         </div>

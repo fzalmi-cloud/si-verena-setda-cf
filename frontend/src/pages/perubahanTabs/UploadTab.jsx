@@ -31,7 +31,7 @@ async function computeChecksum(file) {
   } catch { return `${file.name}|${file.size}`; }
 }
 
-export default function UploadTab({ tahun, refreshKey, role, biroSaya, isAdminLike, initialBiro = '' }) {
+export default function UploadTab({ tahun, refreshKey, role, biroSaya, initialBiro = '' }) {
   const { user } = useAuth();
   const { upload, uploading } = useUpload();
   const [biroList, setBiroList] = useState([]);

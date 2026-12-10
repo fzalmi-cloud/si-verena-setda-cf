@@ -59,11 +59,11 @@ function TemuanCard({ item }) {
 }
 
 export default function UploadRevisi() {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const { upload, uploading: isUploading } = useUpload();
-  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role) || '');
+  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
   const [tahun, setTahun] = useState('2027');
   const [catatan, setCatatan] = useState('');
   const [file, setFile] = useState(null);
@@ -76,7 +76,7 @@ export default function UploadRevisi() {
     queryFn: () => api.list("biro"),
   });
   const allBiroList = Array.isArray(allBiroResp?.data) ? allBiroResp.data : [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const isSetda = selectedBiro === SETDA_NAME;
 
@@ -197,7 +197,7 @@ export default function UploadRevisi() {
               {biroList.map(b => (
                 <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>
               ))}
-              {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+              {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
             </SelectContent>
           </Select>
         </div>

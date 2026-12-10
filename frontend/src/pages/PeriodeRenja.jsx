@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -21,9 +21,9 @@ const STATUS_CLS = {
 const emptyForm = { tahun: '', status: 'aktif', tanggal_mulai: '', tanggal_selesai: '' };
 
 export default function PeriodeRenja() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const role = user?.role;
-  const canManage = role === 'admin' || role === 'kabag';
+  const canManage = hasPermission('period.manage');
   const queryClient = useQueryClient();
 
   const [showDialog, setShowDialog] = useState(false);

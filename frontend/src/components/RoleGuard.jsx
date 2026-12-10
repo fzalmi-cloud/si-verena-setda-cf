@@ -19,9 +19,10 @@ export function AccessDenied() {
   );
 }
 
-export default function RoleGuard({ roles, children, redirect = false }) {
-  const { user } = useAuth();
-  if (!roles?.includes(user?.role)) {
+export default function RoleGuard({ roles, permission, children, redirect = false }) {
+  const { user, hasPermission } = useAuth();
+  const allowed = permission ? hasPermission(permission) : roles?.includes(user?.role);
+  if (!allowed) {
     return redirect ? <Navigate to="/renja" replace /> : <AccessDenied />;
   }
   return children;

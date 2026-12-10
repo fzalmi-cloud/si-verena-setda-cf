@@ -12,7 +12,7 @@ import StatusDonutChart from '@/components/dashboard/StatusDonutChart';
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
 
   const { data: biroResponse } = useQuery({
@@ -40,12 +40,12 @@ export default function Dashboard() {
   const dokumenData = Array.isArray(dokumenResponse?.data) ? dokumenResponse.data : [];
   const hasilData = Array.isArray(hasilResponse?.data) ? hasilResponse.data : [];
 
-  const filteredBiroList = filterBiroByRole(role, biroList);
+  const filteredBiroList = filterBiroByRole(role, biroList, access);
   const allowedBiro = Array.isArray(filteredBiroList) ? filteredBiroList.map(b => b.nama_biro) : [];
 
   const filterByBiro = (arr) => {
     if (!Array.isArray(arr)) return [];
-    return isRestrictedRole(role)
+    return isRestrictedRole(role, access)
       ? arr.filter(item => allowedBiro.includes(item.nama_biro))
       : arr;
   };

@@ -21,10 +21,10 @@ import { exportVerifikasiExcel } from '@/components/laporan/ExportExcel';
 import { exportVerifikasiWord } from '@/components/laporan/ExportWord';
 
 export default function HasilVerifikasi() {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
   const urlParams = new URLSearchParams(window.location.search);
-  const [selectedBiro, setSelectedBiro] = useState(urlParams.get('biro') || getSingleBiroForRole(role) || '');
+  const [selectedBiro, setSelectedBiro] = useState(urlParams.get('biro') || getSingleBiroForRole(role, access) || '');
   const [tahun, setTahun] = useState('2027');
 
   const { data: allBiroResp } = useQuery({
@@ -32,7 +32,7 @@ export default function HasilVerifikasi() {
     queryFn: () => api.list("biro"),
   });
   const allBiroList = Array.isArray(allBiroResp?.data) ? allBiroResp.data : [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: resultsResp } = useQuery({
     queryKey: ['hasil-read', selectedBiro, tahun],
@@ -139,7 +139,7 @@ export default function HasilVerifikasi() {
               {biroList.map(b => (
                 <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>
               ))}
-              {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+              {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
             </SelectContent>
           </Select>
         </div>

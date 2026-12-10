@@ -3,7 +3,7 @@ import type { Bindings } from '../index';
 import { getLLMProvider } from '../llm/provider';
 import { extractTextFromR2 } from '../storage/extract';
 import { renderReturnedEmail } from '../mailTemplates';
-import { addBiroScope, assertBiroAccess, BIRO_ROLES, getAllowedBiroNames, getJwtPayload, VERIFIER_ROLES } from '../middleware/rbac';
+import { addBiroScope, assertBiroAccess, BIRO_ROLES, getAllowedBiroNames, getJwtPayload, hasPermission, VERIFIER_ROLES } from '../middleware/rbac';
 
 // ══════════════════════════════════════════════════════════════════
 // MODUL RENJA PERUBAHAN — SI-VERENA
@@ -1386,8 +1386,7 @@ perubahanRoutes.post('/notifications/:id/read', async (c) => {
 });
 
 perubahanRoutes.get('/audit', async (c) => {
-  const role = getJwtPayload(c)?.role;
-  if (!VERIFIER_ROLES.includes(role)) return c.json({ error: 'Akses ditolak untuk role ini' }, 403);
+  if (!hasPermission(c, 'audit.view')) return c.json({ error: 'Akses ditolak untuk role ini' }, 403);
   const limit = parseInt(c.req.query('limit') || '100');
   const { results } = await c.env.DB.prepare(
     'SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?'

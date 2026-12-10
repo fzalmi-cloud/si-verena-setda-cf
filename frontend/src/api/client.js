@@ -63,6 +63,21 @@ class ApiClient {
     return this.request('/api/auth/me');
   }
 
+  getAccessProfile() {
+    return this.request('/api/access/me');
+  }
+
+  getAccessConfig() {
+    return this.request('/api/access/config');
+  }
+
+  updateRoleAccess(role, data) {
+    return this.request(`/api/access/roles/${encodeURIComponent(role)}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
   // Generic CRUD
   list(entity, params = {}) {
     const query = new URLSearchParams(params).toString();

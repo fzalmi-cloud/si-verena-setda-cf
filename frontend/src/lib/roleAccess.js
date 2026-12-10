@@ -15,6 +15,23 @@ export const canUpload = role => OPERATOR_ROLES.includes(role);
 export const isReadOnlyRole = role => role === 'pimpinan';
 export const isBiroRole = role => BIRO_ROLES.includes(role);
 
+const ALL_PERMISSION_KEYS = ['renja_murni.view','renja_perubahan.view','documents.upload','documents.delete','documents.all','verification.run','verification.manage','setda.manage','references.manage','biro.manage','period.manage','users.manage','access.manage','audit.view','export.use'];
+
+export function getDefaultPermissions(role) {
+  if (role === 'admin') return ALL_PERMISSION_KEYS;
+  if (MANAGER_ROLES.includes(role)) return ALL_PERMISSION_KEYS.filter(p => !['users.manage', 'access.manage'].includes(p));
+  if (role === 'verifikator') return ['renja_murni.view','renja_perubahan.view','documents.upload','documents.delete','documents.all','verification.run','verification.manage','setda.manage','audit.view','export.use'];
+  if (['verifikator_1','verifikator_2','verifikator_3'].includes(role)) return ['renja_murni.view','renja_perubahan.view','documents.upload','documents.delete','documents.all','verification.run','verification.manage','audit.view','export.use'];
+  if (role === 'pimpinan') return ['renja_murni.view','renja_perubahan.view','export.use'];
+  if (BIRO_ROLES.includes(role)) return ['renja_murni.view','renja_perubahan.view','documents.upload','documents.delete','export.use'];
+  return [];
+}
+
+export function hasAccessPermission(access, permission, role = '') {
+  const permissions = Array.isArray(access?.permissions) ? access.permissions : getDefaultPermissions(role);
+  return permissions.includes(permission);
+}
+
 /**
  * Mapping role → nama biro yang boleh diakses.
  * null  = akses semua biro (admin, kabag, verifikator tanpa pembagian, pimpinan)
@@ -60,11 +77,16 @@ export const ROLE_BIRO_ACCESS = {
  * @param {Array}  allBiro - array objek biro dari database { nama_biro, ... }
  * @returns {Array} array objek biro yang boleh diakses
  */
-export function filterBiroByRole(role, allBiro) {
+export function filterBiroByRole(role, allBiro, access = null) {
   if (!Array.isArray(allBiro)) return [];
+  if (access) {
+    if (access.all_biro) return allBiro;
+    const allowedDynamic = Array.isArray(access.allowed_biros) ? access.allowed_biros : [];
+    return allBiro.filter(b => allowedDynamic.includes(b.nama_biro));
+  }
   if (!role) return allBiro;
   const allowed = ROLE_BIRO_ACCESS[role];
-  if (!allowed) return allBiro; // null atau role tidak terdaftar = semua
+  if (!allowed) return allBiro;
   return allBiro.filter(b => allowed.includes(b.nama_biro));
 }
 
@@ -72,8 +94,10 @@ export function filterBiroByRole(role, allBiro) {
  * Kembalikan nama biro tunggal untuk role biro (role yang hanya punya 1 biro).
  * Berguna untuk auto-select.
  */
-export function getSingleBiroForRole(role) {
-  const allowed = ROLE_BIRO_ACCESS[role];
+export function getSingleBiroForRole(role, access = null) {
+  const allowed = access
+    ? (access.all_biro ? null : (access.allowed_biros || []))
+    : ROLE_BIRO_ACCESS[role];
   if (allowed && allowed.length === 1) return allowed[0];
   return null;
 }
@@ -81,7 +105,8 @@ export function getSingleBiroForRole(role) {
 /**
  * Apakah role ini hanya boleh melihat biro-biro tertentu?
  */
-export function isRestrictedRole(role) {
+export function isRestrictedRole(role, access = null) {
+  if (access) return !access.all_biro;
   const allowed = ROLE_BIRO_ACCESS[role];
   return Array.isArray(allowed);
 }

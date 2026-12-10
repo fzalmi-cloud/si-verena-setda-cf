@@ -14,7 +14,6 @@ import DokumenAcuanTab from '@/pages/perubahanTabs/DokumenAcuanTab';
 import UploadTab from '@/pages/perubahanTabs/UploadTab';
 import HasilPemeriksaanTab from '@/pages/perubahanTabs/HasilPemeriksaanTab';
 import SetdaTab from '@/pages/perubahanTabs/SetdaTab';
-import { canManageConfiguration, canManageSetda, canUpload, canVerify } from '@/lib/roleAccess';
 
 const TAHAP_LABELS = {
   rancangan_perubahan: 'Rancangan Perubahan Renja',
@@ -23,7 +22,7 @@ const TAHAP_LABELS = {
 };
 
 export default function RenjaPerubahan() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const role = user?.role;
   const params = new URLSearchParams(window.location.search);
   const [tahun, setTahun] = useState(params.get('tahun') || '2027');
@@ -43,10 +42,13 @@ export default function RenjaPerubahan() {
   const [showNotif, setShowNotif] = useState(false);
   const [notifList, setNotifList] = useState([]);
 
-  const isAdminLike = canManageConfiguration(role);
-  const isVerif = canVerify(role);
-  const bolehKelolaSetda = canManageSetda(role);
-  const bolehUpload = canUpload(role);
+  const bolehAturPeriode = hasPermission('period.manage');
+  const bolehKelolaAcuan = hasPermission('references.manage');
+  const bolehVerifikasi = hasPermission('verification.manage');
+  const bolehPeriksa = hasPermission('verification.run');
+  const bolehKelolaSetda = hasPermission('setda.manage');
+  const bolehLihatAudit = hasPermission('audit.view');
+  const bolehUpload = hasPermission('documents.upload');
   const biroSaya = user?.nama_biro || '';
   const activeTab = tab === 'upload' && !bolehUpload ? 'dashboard' : tab;
 
@@ -156,13 +158,13 @@ export default function RenjaPerubahan() {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="outline" size="sm" onClick={refreshAll}><RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh</Button>
-            {isAdminLike && (
+            {bolehAturPeriode && (
               <Button variant="outline" size="sm" onClick={openPeriode}>
                 <Settings className="w-3.5 h-3.5 mr-1" /> Pengaturan Periode
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setShowHelp(true)}><HelpCircle className="w-3.5 h-3.5 mr-1" /> Bantuan</Button>
-            {isVerif && <Button variant="outline" size="sm" onClick={openAudit}><History className="w-3.5 h-3.5 mr-1" /> Riwayat Aktivitas</Button>}
+            {bolehLihatAudit && <Button variant="outline" size="sm" onClick={openAudit}><History className="w-3.5 h-3.5 mr-1" /> Riwayat Aktivitas</Button>}
             <Button variant="outline" size="sm" onClick={openNotif}><Bell className="w-3.5 h-3.5 mr-1" /> Notifikasi{notifList.filter(n => !n.is_read).length > 0 ? ` (${notifList.filter(n => !n.is_read).length})` : ''}</Button>
           </div>
         </div>
@@ -205,18 +207,18 @@ export default function RenjaPerubahan() {
           <DashboardTab tahun={tahun} refreshKey={refreshKey} onProgress={setProgress} role={role} biroSaya={biroSaya} />
         </TabsContent>
         <TabsContent value="acuan" className="mt-4">
-          <DokumenAcuanTab tahun={tahun} refreshKey={refreshKey} canManage={isAdminLike} />
+          <DokumenAcuanTab tahun={tahun} refreshKey={refreshKey} canManage={bolehKelolaAcuan} />
         </TabsContent>
         {bolehUpload && (
           <TabsContent value="upload" className="mt-4">
-            <UploadTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} isAdminLike={isAdminLike} initialBiro={urlBiro} />
+            <UploadTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} initialBiro={urlBiro} />
           </TabsContent>
         )}
         <TabsContent value="hasil" className="mt-4">
-          <HasilPemeriksaanTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} isVerif={isVerif} isAdminLike={isAdminLike} initialBiro={urlBiro} initialVersion={urlVersi} />
+          <HasilPemeriksaanTab tahun={tahun} refreshKey={refreshKey} role={role} biroSaya={biroSaya} canRunInspection={bolehPeriksa} canManageFindings={bolehVerifikasi} initialBiro={urlBiro} initialVersion={urlVersi} />
         </TabsContent>
         <TabsContent value="setda" className="mt-4">
-          <SetdaTab tahun={tahun} refreshKey={refreshKey} role={role} isAdminLike={isAdminLike} isVerif={bolehKelolaSetda} canCompile={bolehKelolaSetda} />
+          <SetdaTab tahun={tahun} refreshKey={refreshKey} isVerif={bolehKelolaSetda} canCompile={bolehKelolaSetda} />
         </TabsContent>
       </Tabs>
 

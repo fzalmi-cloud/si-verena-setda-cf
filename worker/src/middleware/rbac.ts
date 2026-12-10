@@ -9,35 +9,106 @@ export const BIRO_ROLES = [
   'biro_pengusul', 'biro_pemerintahan', 'biro_kesra', 'biro_hukum', 'biro_adpem',
   'biro_perekonomian', 'biro_pbj', 'biro_adpim', 'biro_umum', 'biro_organisasi',
 ];
-export const OPERATOR_ROLES = [...VERIFIER_ROLES, ...BIRO_ROLES];
 
-const ROLE_BIRO_ACCESS: Record<string, string[] | null> = {
-  verifikator_1: [
-    'Biro Pemerintahan dan Otonomi Daerah',
-    'Biro Kesejahteraan Rakyat',
-    'Biro Hukum',
+export interface AccessProfile {
+  permissions: string[];
+  all_biro: boolean;
+  allowed_biros: string[];
+  source: 'database' | 'fallback';
+}
+
+const ALL_PERMISSIONS = [
+  'renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete',
+  'documents.all', 'verification.run', 'verification.manage', 'setda.manage',
+  'references.manage', 'biro.manage', 'period.manage', 'users.manage', 'access.manage',
+  'audit.view', 'export.use',
+];
+
+const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
+  admin: ALL_PERMISSIONS,
+  kabag: ALL_PERMISSIONS.filter(p => !['users.manage', 'access.manage'].includes(p)),
+  reviewer: ALL_PERMISSIONS.filter(p => !['users.manage', 'access.manage'].includes(p)),
+  verifikator: [
+    'renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete',
+    'documents.all', 'verification.run', 'verification.manage', 'setda.manage', 'audit.view', 'export.use',
   ],
-  verifikator_2: [
-    'Biro Pengadaan Barang dan Jasa',
-    'Biro Perekonomian',
-    'Biro Administrasi Pembangunan',
-  ],
-  verifikator_3: [
-    'Biro Administrasi Pimpinan',
-    'Biro Umum',
-    'Biro Organisasi',
-  ],
+  verifikator_1: ['renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete', 'documents.all', 'verification.run', 'verification.manage', 'audit.view', 'export.use'],
+  verifikator_2: ['renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete', 'documents.all', 'verification.run', 'verification.manage', 'audit.view', 'export.use'],
+  verifikator_3: ['renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete', 'documents.all', 'verification.run', 'verification.manage', 'audit.view', 'export.use'],
+  pimpinan: ['renja_murni.view', 'renja_perubahan.view', 'export.use'],
 };
+for (const role of BIRO_ROLES) {
+  DEFAULT_ROLE_PERMISSIONS[role] = ['renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete', 'export.use'];
+}
+
+const FALLBACK_BIRO_ACCESS: Record<string, string[] | null> = {
+  admin: null, kabag: null, reviewer: null, verifikator: null, pimpinan: null,
+  verifikator_1: ['Biro Pemerintahan dan Otonomi Daerah', 'Biro Kesejahteraan Rakyat', 'Biro Hukum'],
+  verifikator_2: ['Biro Pengadaan Barang dan Jasa', 'Biro Perekonomian', 'Biro Administrasi Pembangunan'],
+  verifikator_3: ['Biro Administrasi Pimpinan', 'Biro Umum', 'Biro Organisasi'],
+  biro_pemerintahan: ['Biro Pemerintahan dan Otonomi Daerah'],
+  biro_kesra: ['Biro Kesejahteraan Rakyat'],
+  biro_hukum: ['Biro Hukum'],
+  biro_adpem: ['Biro Administrasi Pembangunan'],
+  biro_perekonomian: ['Biro Perekonomian'],
+  biro_pbj: ['Biro Pengadaan Barang dan Jasa'],
+  biro_adpim: ['Biro Administrasi Pimpinan'],
+  biro_umum: ['Biro Umum'],
+  biro_organisasi: ['Biro Organisasi'],
+  biro_pengusul: [],
+};
+
+function fallbackProfile(payload: any): AccessProfile {
+  const role = payload?.role || '';
+  let allowed = FALLBACK_BIRO_ACCESS[role];
+  if (role === 'biro_pengusul' && payload?.nama_biro) allowed = [payload.nama_biro];
+  return {
+    permissions: DEFAULT_ROLE_PERMISSIONS[role] || [],
+    all_biro: allowed === null,
+    allowed_biros: Array.isArray(allowed) ? allowed : [],
+    source: 'fallback',
+  };
+}
+
+export async function loadAccessProfile(db: D1Database, payload: any): Promise<AccessProfile> {
+  const fallback = fallbackProfile(payload);
+  try {
+    const role = payload?.role || '';
+    const [permissionResult, setting, biroResult] = await Promise.all([
+      db.prepare('SELECT permission_key FROM role_permissions WHERE role = ? AND allowed = 1 ORDER BY permission_key').bind(role).all(),
+      db.prepare('SELECT all_biro FROM role_access_settings WHERE role = ?').bind(role).first(),
+      db.prepare('SELECT nama_biro FROM role_biro_access WHERE role = ? ORDER BY nama_biro').bind(role).all(),
+    ]);
+    const permissions = (permissionResult.results as any[]).map(r => String(r.permission_key));
+    const allowedBiros = (biroResult.results as any[]).map(r => String(r.nama_biro));
+    return {
+      permissions,
+      all_biro: Number((setting as any)?.all_biro || 0) === 1,
+      allowed_biros: allowedBiros,
+      source: 'database',
+    };
+  } catch {
+    // Tabel belum ada (local/masa transisi deploy): gunakan matriks aman bawaan.
+    return fallback;
+  }
+}
 
 export function getJwtPayload(c: any): any {
   return c.get('jwtPayload') || {};
 }
 
+export function getAccessProfile(cOrPayload: any): AccessProfile {
+  const payload = typeof cOrPayload?.get === 'function' ? getJwtPayload(cOrPayload) : (cOrPayload || {});
+  return payload.access || fallbackProfile(payload);
+}
+
+export function hasPermission(cOrPayload: any, permission: string): boolean {
+  return getAccessProfile(cOrPayload).permissions.includes(permission);
+}
+
 export function getAllowedBiroNames(payload: any): string[] | null {
-  if (!payload) return [];
-  if (ROLE_BIRO_ACCESS[payload.role]) return ROLE_BIRO_ACCESS[payload.role];
-  if (BIRO_ROLES.includes(payload.role)) return payload.nama_biro ? [payload.nama_biro] : [];
-  return null; // admin, kabag, verifikator utama, reviewer, pimpinan: semua biro untuk baca
+  const access = getAccessProfile(payload);
+  return access.all_biro ? null : access.allowed_biros;
 }
 
 export function canAccessBiro(payload: any, namaBiro?: string | null): boolean {
@@ -49,7 +120,7 @@ export function canAccessBiro(payload: any, namaBiro?: string | null): boolean {
 export function assertBiroAccess(c: any, namaBiro?: string | null) {
   const payload = getJwtPayload(c);
   if (!canAccessBiro(payload, namaBiro)) {
-    return c.json({ error: 'Akses biro ditolak untuk role ini' }, 403);
+    return c.json({ error: 'Akses biro ditolak untuk konfigurasi hak akses saat ini' }, 403);
   }
   return null;
 }
@@ -75,10 +146,6 @@ export function addBiroScope(
     };
   }
   return { query, params, denied: false };
-}
-
-function hasRole(role: string, roles: string[]) {
-  return roles.includes(role);
 }
 
 async function readJson(c: any): Promise<any> {
@@ -138,64 +205,66 @@ async function targetBiroFromResource(c: any, path: string, body: any): Promise<
   return null;
 }
 
-// Otorisasi mutasi terpusat. GET tetap dibatasi di query route masing-masing.
+function requiredPermission(path: string, method: string): string | null {
+  const deleting = method === 'DELETE' || path.includes('bulk-delete');
+  if (path.startsWith('/api/access')) return 'access.manage';
+  if (path.startsWith('/api/user')) return 'users.manage';
+  if (path.startsWith('/api/biro')) return 'biro.manage';
+  if (path.startsWith('/api/periode')) return 'period.manage';
+  if (path.startsWith('/api/file-ref') || path.startsWith('/api/catatan-bappeda') || path.startsWith('/api/perubahan/references')) return 'references.manage';
+  if (
+    path.startsWith('/api/draft') || path.startsWith('/api/draftrenja') ||
+    path === '/api/perubahan/setda/generate' || path.startsWith('/api/perubahan/sections') ||
+    /\/api\/perubahan\/setda\/[^/]+\/(pemeriksaan|approve|resolve-conflict)$/.test(path) ||
+    path === '/api/perubahan/programs/extract'
+  ) return 'setda.manage';
+  if (
+    (path.startsWith('/api/pemeriksaan') && !['/api/pemeriksaan', '/api/pemeriksaan/bulk'].includes(path)) ||
+    path.startsWith('/api/perubahan/findings') ||
+    /^\/api\/perubahan\/submissions\/[^/]+$/.test(path) ||
+    /\/api\/perubahan\/submissions\/[^/]+\/(return|final)$/.test(path)
+  ) return 'verification.manage';
+  if (path === '/api/perubahan/pemeriksaan') return 'verification.run';
+  if (path.startsWith('/api/upload')) return deleting ? 'documents.delete' : 'documents.upload';
+  if (path.startsWith('/api/dokumen') || path.startsWith('/api/revisi') || path.startsWith('/api/riwayatrevisi')) return deleting ? 'documents.delete' : 'documents.upload';
+  if (path.startsWith('/api/perubahan/versions')) return deleting ? 'documents.delete' : 'documents.upload';
+  if (path.startsWith('/api/perubahan/submissions')) return 'documents.upload';
+  if (path.startsWith('/api/skor') || path.startsWith('/api/skordokumen') || path.startsWith('/api/llm')) return deleting ? 'documents.delete' : 'documents.upload';
+  if (path.startsWith('/api/pemeriksaan')) return 'documents.upload'; // hasil otomatis setelah upload biro
+  return 'documents.upload';
+}
+
+// Otorisasi dinamis. Profil akses sudah dimuat authMiddleware pada setiap request.
 export async function apiAuthorizationMiddleware(c: Context<{ Bindings: Bindings }>, next: Next) {
   const method = c.req.method.toUpperCase();
   const path = c.req.path;
   const payload = getJwtPayload(c);
-  const role = payload?.role || '';
 
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    if ((path.startsWith('/api/draft') || path.startsWith('/api/draftrenja')) && !SETDA_EDITOR_ROLES.includes(role)) {
-      return c.json({ error: 'Akses penyusunan Renja Setda ditolak untuk role ini' }, 403);
+    if ((path.startsWith('/api/draft') || path.startsWith('/api/draftrenja')) && !hasPermission(payload, 'setda.manage')) {
+      return c.json({ error: 'Akses penyusunan Renja Setda ditolak' }, 403);
     }
     return next();
   }
 
-  // Semua pengguna boleh menandai notifikasi miliknya sudah dibaca.
+  // Semua pengguna boleh menandai notifikasi yang tampil sudah dibaca.
   if (/^\/api\/perubahan\/notifications\/[^/]+\/read$/.test(path)) return next();
 
-  // Pimpinan sepenuhnya read-only.
-  if (role === 'pimpinan') return c.json({ error: 'Akun Pimpinan bersifat hanya-baca' }, 403);
-
-  let allowedRoles = OPERATOR_ROLES;
-
-  if (path.startsWith('/api/user')) allowedRoles = ADMIN_ROLES;
-  else if (
-    path.startsWith('/api/biro') ||
-    path.startsWith('/api/periode') ||
-    path.startsWith('/api/file-ref') ||
-    path.startsWith('/api/catatan-bappeda') ||
-    path.startsWith('/api/perubahan/references')
-  ) allowedRoles = MANAGER_ROLES;
-  else if (
-    path.startsWith('/api/draft') ||
-    path.startsWith('/api/draftrenja') ||
-    path === '/api/perubahan/setda/generate' ||
-    path.startsWith('/api/perubahan/sections') ||
-    /\/api\/perubahan\/setda\/[^/]+\/(pemeriksaan|approve|resolve-conflict)$/.test(path) ||
-    path === '/api/perubahan/programs/extract'
-  ) allowedRoles = SETDA_EDITOR_ROLES;
-  else if (
-    (path.startsWith('/api/pemeriksaan') && !['/api/pemeriksaan', '/api/pemeriksaan/bulk'].includes(path)) ||
-    path.startsWith('/api/perubahan/findings') ||
-    path === '/api/perubahan/pemeriksaan' ||
-    /^\/api\/perubahan\/submissions\/[^/]+$/.test(path) ||
-    /\/api\/perubahan\/submissions\/[^/]+\/(return|final)$/.test(path)
-  ) allowedRoles = VERIFIER_ROLES;
-
-  if (!hasRole(role, allowedRoles)) return c.json({ error: 'Akses ditolak untuk role ini' }, 403);
+  const permission = requiredPermission(path, method);
+  if (permission && !hasPermission(payload, permission)) {
+    return c.json({ error: `Akses ditolak: izin ${permission} tidak diberikan` }, 403);
+  }
 
   const body = await readJson(c);
   const targetBiro = await targetBiroFromResource(c, path, body);
   if (targetBiro && !canAccessBiro(payload, targetBiro)) {
-    return c.json({ error: `Akses ke ${targetBiro} ditolak untuk role ini` }, 403);
+    return c.json({ error: `Akses ke ${targetBiro} ditolak` }, 403);
   }
 
   if (Array.isArray(body?.items)) {
     for (const item of body.items) {
       if (item?.nama_biro && !canAccessBiro(payload, item.nama_biro)) {
-        return c.json({ error: `Akses ke ${item.nama_biro} ditolak untuk role ini` }, 403);
+        return c.json({ error: `Akses ke ${item.nama_biro} ditolak` }, 403);
       }
     }
   }

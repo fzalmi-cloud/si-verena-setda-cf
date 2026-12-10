@@ -1,6 +1,7 @@
 import { Context, Next } from 'hono';
 import jwt from 'jsonwebtoken';
 import type { Bindings } from '../index';
+import { loadAccessProfile } from './rbac';
 
 // JWT_SECRET bawaan lama (pernah ada di wrangler.toml & repo publik).
 // Tidak boleh dipakai di production — token bisa dipalsukan siapa saja.
@@ -20,7 +21,9 @@ export const authMiddleware = async (c: Context<{ Bindings: Bindings }>, next: N
   }
 
   try {
-    const payload = jwt.verify(token, c.env.JWT_SECRET);
+    const payload = jwt.verify(token, c.env.JWT_SECRET) as any;
+    // Muat izin & lingkup biro dari D1 pada setiap request agar perubahan Admin berlaku segera.
+    payload.access = await loadAccessProfile(c.env.DB, payload);
     (c as any).set('jwtPayload', payload);
     await next();
   } catch (err) {

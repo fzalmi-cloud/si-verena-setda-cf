@@ -45,7 +45,7 @@ function SkorBar({ label, skor, color }) {
 
 // Halaman GABUNGAN: Status Pemeriksaan (ringkasan semua biro) + Pemeriksaan Detail
 export default function StatusPemeriksaan() {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
   const params = new URLSearchParams(window.location.search);
   const [tahun, setTahun] = useState(params.get('tahun') || '2027');
@@ -57,7 +57,7 @@ export default function StatusPemeriksaan() {
     queryFn: () => api.list("biro"),
   });
   const allBiroList = Array.isArray(allBiroResp?.data) ? allBiroResp.data : [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: skorResp, isLoading: loadingSkor, refetch } = useQuery({
     queryKey: ['skor-dokumen', tahun],
@@ -71,7 +71,7 @@ export default function StatusPemeriksaan() {
   });
   const hasilList = Array.isArray(hasilResp?.data) ? hasilResp.data : [];
 
-  const showSetda = !isRestrictedRole(role);
+  const showSetda = !isRestrictedRole(role, access);
 
   // Statistik ringkas
   const totalBiro = biroList.length + (showSetda ? 1 : 0);

@@ -24,7 +24,7 @@ const NARRATIVE_JENIS = ['narasi_renja', 'renja_biro', 'draft_renja_setda', 'rev
 // Panel Pemeriksaan Detail — dapat di-embed di halaman gabungan.
 // State biro/tahun di-sinkron dari parent (props biro/tahun + callback).
 export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initialTahun = '2027', onBiroChange, onTahunChange }) {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const [selectedBiro, setSelectedBiroState] = useState(initialBiro);
@@ -46,7 +46,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
     queryFn: () => api.list("biro"),
   });
   const allBiroList = allBiroResponse.data || [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: hasilResponse = { data: [] }, isLoading } = useQuery({
     queryKey: ['hasil-pemeriksaan', selectedBiro, tahun],
@@ -296,7 +296,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
               {biroList.map(b => (
                 <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>
               ))}
-              {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+              {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
             </SelectContent>
           </Select>
         </div>

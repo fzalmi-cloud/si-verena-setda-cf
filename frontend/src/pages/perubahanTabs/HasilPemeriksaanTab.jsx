@@ -23,7 +23,7 @@ const SEV_CLS = {
 const STATUS_LABEL = { terbuka: 'Belum Diperbaiki', diduga_diperbaiki: 'Diduga Sudah Diperbaiki', selesai: 'Sudah Diverifikasi', ditutup: 'Ditutup', dibuka_kembali: 'Dibuka Kembali' };
 const SEV_ORDER = { kritis: 0, mayor: 1, minor: 2, informasi: 3 };
 
-export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya, isVerif, isAdminLike, initialBiro = '', initialVersion = '' }) {
+export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya, canRunInspection, canManageFindings, initialBiro = '', initialVersion = '' }) {
   const { user } = useAuth();
   const [biroList, setBiroList] = useState([]);
   const [tahunState, setTahunState] = useState(tahun);
@@ -245,7 +245,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
               <p className="text-xs text-muted-foreground">Status: {submission?.status || 'belum_upload'} · Skor: <strong>{submission?.score ?? stats.skor}</strong>/{stats.skor}</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              {isVerif && (
+              {canRunInspection && (
                 <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={runPeriksa} disabled={periksaBusy || !selectedVersion}>
                   {periksaBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Bot className="w-4 h-4 mr-2" />}
                   {periksaBusy ? `AI: ${periksaStep}...` : 'PERIKSA DOKUMEN'}
@@ -281,7 +281,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
               <p className="mt-1 text-orange-700">Silakan perbaiki dokumen sesuai catatan, lalu unggah <strong>versi baru (V{submission.current_version + 1})</strong> di tab Upload. Pengembalian bersifat internal aplikasi — Biro melihatnya di dashboard, notifikasi, dan halaman ini.</p>
             </div>
           )}
-          {isVerif && submission && submission.status !== 'final' && (
+          {canManageFindings && submission && submission.status !== 'final' && (
             <div className="mt-3 flex items-center gap-2 flex-wrap pt-3 border-t border-border">
               <Button size="sm" variant="outline" className="text-orange-700 border-orange-300" onClick={() => setReturnOpen(true)}><RotateCcw className="w-3.5 h-3.5 mr-1" /> Kembalikan untuk Perbaikan</Button>
               <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={submission.has_critical_open} onClick={() => setFinalOpen(true)}><ShieldCheck className="w-3.5 h-3.5 mr-1" /> Tetapkan Final</Button>
@@ -295,7 +295,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
         filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border rounded-xl">
             <FileSearch className="w-10 h-10 mx-auto mb-2 opacity-30" />
-            <p className="text-sm">{findings.length === 0 ? (isVerif ? 'Belum ada temuan. Klik "PERIKSA DOKUMEN" untuk menjalankan pemeriksaan AI.' : 'Belum ada hasil pemeriksaan dari verifikator.') : 'Tidak ada temuan sesuai filter.'}</p>
+            <p className="text-sm">{findings.length === 0 ? (canRunInspection ? 'Belum ada temuan. Klik "PERIKSA DOKUMEN" untuk menjalankan pemeriksaan AI.' : 'Belum ada hasil pemeriksaan dari verifikator.') : 'Tidak ada temuan sesuai filter.'}</p>
           </div>
         ) : (
           <div className="bg-card border border-border rounded-xl overflow-hidden">
@@ -329,7 +329,7 @@ export default function HasilPemeriksaanTab({ tahun, refreshKey, role, biroSaya,
                       <td className="px-3 py-2 text-xs max-w-[180px] text-muted-foreground">{f.reference_value || '-'}</td>
                       <td className="px-3 py-2 text-xs max-w-[200px] text-primary">{f.recommendation || '-'}</td>
                       <td className="px-3 py-2">
-                        {isVerif ? (
+                        {canManageFindings ? (
                           <Select value={f.status} onValueChange={async (v) => {
                             try { await api.update('perubahan/findings', f.id, { status: v, verifier_note: v === 'ditutup' ? 'Ditutup verifikator' : undefined }); toast.success('Status temuan diperbarui'); const fr = await api.list('perubahan/findings', { version_id: selectedVersion, limit: 500 }); setFindings(Array.isArray(fr?.data) ? fr.data : []); } catch (e) { toast.error('Gagal: ' + e.message); }
                           }}>

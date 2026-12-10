@@ -53,11 +53,11 @@ const STATUS_CONFIG = {
 };
 
 export default function UploadRenja() {
-  const { user } = useAuth();
+  const { user, access } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const { upload, uploading: isUploading } = useUpload();
-  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role) || '');
+  const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
   const [tahun, setTahun] = useState('2027');
   const [jenisDokumen, setJenisDokumen] = useState('renja_biro');
   const [catatan, setCatatan] = useState('');
@@ -72,7 +72,7 @@ export default function UploadRenja() {
     queryFn: () => api.list('biro'),
   });
   const allBiroList = biroResponse.data || [];
-  const biroList = filterBiroByRole(role, allBiroList);
+  const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: dokumenResponse = { data: [] }, refetch: refetchDokumen } = useQuery({
     queryKey: ['dokumen-renja-upload', selectedBiro, tahun],
@@ -271,7 +271,7 @@ export default function UploadRenja() {
                   <SelectTrigger><SelectValue placeholder="Pilih biro/unit..." /></SelectTrigger>
                   <SelectContent>
                     {biroList.map(b => <SelectItem key={b.id} value={b.nama_biro}>{b.nama_biro}</SelectItem>)}
-                    {!isRestrictedRole(role) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
+                    {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>

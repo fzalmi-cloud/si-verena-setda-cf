@@ -12,7 +12,7 @@ import RiwayatRevisi from '@/pages/RiwayatRevisi';
 import DokumenDiunggah from '@/pages/DokumenDiunggah';
 import FileReferensi from '@/pages/FileReferensi';
 import PenyusunanTabs from '@/pages/penyusunan/PenyusunanTabs';
-import { BIRO_ROLES, MANAGER_ROLES, SETDA_EDITOR_ROLES, VERIFIER_ROLES } from '@/lib/roleAccess';
+import { isBiroRole } from '@/lib/roleAccess';
 
 const BASE_TABS = [
   { value: 'dashboard', label: 'Dashboard', component: Dashboard },
@@ -23,24 +23,8 @@ const BASE_TABS = [
   { value: 'riwayat-revisi', label: 'Riwayat Revisi', component: RiwayatRevisi },
 ];
 
-const SCOPED_VERIFIER_TABS = [
-  { value: 'semua-dokumen', label: 'Semua Dokumen', component: DokumenDiunggah },
-];
-
-const SETDA_EDITOR_TABS = [
-  ...SCOPED_VERIFIER_TABS,
-  { value: 'penyusunan', label: 'Penyusunan Renja Setda', component: PenyusunanTabs },
-];
-
-const MANAGER_TABS = [
-  ...SETDA_EDITOR_TABS,
-  { value: 'file-referensi', label: 'File Referensi AI', component: FileReferensi },
-];
-
-const PIMPINAN_TABS = BASE_TABS.filter(t => ['dashboard', 'pemeriksaan', 'hasil-verifikasi', 'riwayat-revisi'].includes(t.value));
-
 export default function RenjaMurni() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const role = user?.role || 'biro_pengusul';
   const [tab, setTab] = useState(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
@@ -55,19 +39,11 @@ export default function RenjaMurni() {
     window.history.replaceState({}, '', `?${u.toString()}`);
   };
 
-  const isManager = MANAGER_ROLES.includes(role);
-  const isVerifier = VERIFIER_ROLES.includes(role);
-  const isSetdaEditor = SETDA_EDITOR_ROLES.includes(role);
-  const isBiro = BIRO_ROLES.includes(role);
-  const tabs = role === 'pimpinan'
-    ? PIMPINAN_TABS
-    : isManager
-      ? [...BASE_TABS, ...MANAGER_TABS]
-      : isSetdaEditor
-        ? [...BASE_TABS, ...SETDA_EDITOR_TABS]
-        : isVerifier
-          ? [...BASE_TABS, ...SCOPED_VERIFIER_TABS]
-          : BASE_TABS;
+  const isBiro = isBiroRole(role);
+  const tabs = BASE_TABS.filter(t => !['upload-renja', 'upload-revisi'].includes(t.value) || hasPermission('documents.upload'));
+  if (hasPermission('documents.all')) tabs.push({ value: 'semua-dokumen', label: 'Semua Dokumen', component: DokumenDiunggah });
+  if (hasPermission('setda.manage')) tabs.push({ value: 'penyusunan', label: 'Penyusunan Renja Setda', component: PenyusunanTabs });
+  if (hasPermission('references.manage')) tabs.push({ value: 'file-referensi', label: 'File Referensi AI', component: FileReferensi });
   // Default tab pertama yang tersedia
   const activeTab = tabs.some(t => t.value === tab) ? tab : tabs[0]?.value;
 

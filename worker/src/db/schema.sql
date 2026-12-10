@@ -423,3 +423,20 @@ CREATE TABLE IF NOT EXISTS renja_perubahan_conflicts (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_rp_conf_setda ON renja_perubahan_conflicts(setda_id);
+
+-- RBAC dinamis
+CREATE TABLE IF NOT EXISTS app_permissions (
+  permission_key TEXT PRIMARY KEY, label TEXT NOT NULL, group_name TEXT NOT NULL,
+  description TEXT, sort_order INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS role_permissions (
+  role TEXT NOT NULL, permission_key TEXT NOT NULL, allowed INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (role, permission_key),
+  FOREIGN KEY (permission_key) REFERENCES app_permissions(permission_key)
+);
+CREATE TABLE IF NOT EXISTS role_access_settings (
+  role TEXT PRIMARY KEY, all_biro INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS role_biro_access (
+  role TEXT NOT NULL, nama_biro TEXT NOT NULL, PRIMARY KEY (role, nama_biro)
+);

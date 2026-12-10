@@ -43,9 +43,9 @@ const emptyForm = { nama_biro: '', tanggal_verifikasi: '', bab: '', item: '', st
 // Section Catatan Bappeda — CRUD penuh (data dari database), dengan logika
 // "catatan TIDAK selalu ada": biro tanpa catatan ditampilkan apa adanya.
 export default function CatatanBappedaSection() {
-  const { user } = useAuth();
+  const { user, access, hasPermission } = useAuth();
   const role = user?.role;
-  const canManage = role === 'admin' || role === 'kabag';
+  const canManage = hasPermission('references.manage');
   const queryClient = useQueryClient();
 
   const [selectedBiro, setSelectedBiro] = useState('');
@@ -60,7 +60,7 @@ export default function CatatanBappedaSection() {
   // Daftar biro dari DB
   const { data: biroResp } = useQuery({ queryKey: ['biro-list'], queryFn: () => api.list('biro') });
   const allBiro = Array.isArray(biroResp?.data) ? biroResp.data : [];
-  const biroList = filterBiroByRole(role, allBiro);
+  const biroList = filterBiroByRole(role, allBiro, access);
 
   // Catatan dari DB
   const { data: catResp, isLoading } = useQuery({
