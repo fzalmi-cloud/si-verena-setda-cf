@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'worker/**'
+      - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
 jobs:
@@ -44,7 +45,7 @@ jobs:
           code=$?
           echo "$out" | tail -60
           if [ $code -ne 0 ]; then
-            msg=$(echo "$out" | tr '\n' ' ' | tr -s ' ' | cut -c1-900)
+            msg=$(echo "$out" | tail -12 | tr '\n' ' ' | tr -s ' ' | cut -c1-1800)
             echo "::error title=D1 access-control SQL failed::$msg"
             exit $code
           fi
