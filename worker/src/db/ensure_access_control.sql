@@ -63,14 +63,57 @@ INSERT OR IGNORE INTO role_permissions (role, permission_key, allowed) VALUES
 ('pimpinan','renja_murni.view',1),('pimpinan','renja_perubahan.view',1),('pimpinan','export.use',1);
 
 -- Seluruh role biro: pola izin sama, data dibatasi oleh role_biro_access.
-INSERT OR IGNORE INTO role_permissions (role, permission_key, allowed)
-SELECT r.role, p.permission_key, 1
-FROM (
-  SELECT 'biro_pengusul' role UNION ALL SELECT 'biro_pemerintahan' UNION ALL SELECT 'biro_kesra' UNION ALL
-  SELECT 'biro_hukum' UNION ALL SELECT 'biro_adpem' UNION ALL SELECT 'biro_perekonomian' UNION ALL
-  SELECT 'biro_pbj' UNION ALL SELECT 'biro_adpim' UNION ALL SELECT 'biro_umum' UNION ALL SELECT 'biro_organisasi'
-) r
-JOIN app_permissions p ON p.permission_key IN ('renja_murni.view','renja_perubahan.view','documents.upload','documents.delete','export.use');
+INSERT OR IGNORE INTO role_permissions (role, permission_key, allowed) VALUES
+('biro_pengusul','renja_murni.view',1),
+('biro_pengusul','renja_perubahan.view',1),
+('biro_pengusul','documents.upload',1),
+('biro_pengusul','documents.delete',1),
+('biro_pengusul','export.use',1),
+('biro_pemerintahan','renja_murni.view',1),
+('biro_pemerintahan','renja_perubahan.view',1),
+('biro_pemerintahan','documents.upload',1),
+('biro_pemerintahan','documents.delete',1),
+('biro_pemerintahan','export.use',1),
+('biro_kesra','renja_murni.view',1),
+('biro_kesra','renja_perubahan.view',1),
+('biro_kesra','documents.upload',1),
+('biro_kesra','documents.delete',1),
+('biro_kesra','export.use',1),
+('biro_hukum','renja_murni.view',1),
+('biro_hukum','renja_perubahan.view',1),
+('biro_hukum','documents.upload',1),
+('biro_hukum','documents.delete',1),
+('biro_hukum','export.use',1),
+('biro_adpem','renja_murni.view',1),
+('biro_adpem','renja_perubahan.view',1),
+('biro_adpem','documents.upload',1),
+('biro_adpem','documents.delete',1),
+('biro_adpem','export.use',1),
+('biro_perekonomian','renja_murni.view',1),
+('biro_perekonomian','renja_perubahan.view',1),
+('biro_perekonomian','documents.upload',1),
+('biro_perekonomian','documents.delete',1),
+('biro_perekonomian','export.use',1),
+('biro_pbj','renja_murni.view',1),
+('biro_pbj','renja_perubahan.view',1),
+('biro_pbj','documents.upload',1),
+('biro_pbj','documents.delete',1),
+('biro_pbj','export.use',1),
+('biro_adpim','renja_murni.view',1),
+('biro_adpim','renja_perubahan.view',1),
+('biro_adpim','documents.upload',1),
+('biro_adpim','documents.delete',1),
+('biro_adpim','export.use',1),
+('biro_umum','renja_murni.view',1),
+('biro_umum','renja_perubahan.view',1),
+('biro_umum','documents.upload',1),
+('biro_umum','documents.delete',1),
+('biro_umum','export.use',1),
+('biro_organisasi','renja_murni.view',1),
+('biro_organisasi','renja_perubahan.view',1),
+('biro_organisasi','documents.upload',1),
+('biro_organisasi','documents.delete',1),
+('biro_organisasi','export.use',1);
 
 INSERT OR IGNORE INTO role_access_settings (role, all_biro) VALUES
 ('admin',1),('kabag',1),('reviewer',1),('verifikator',1),('pimpinan',1),
@@ -86,5 +129,3 @@ INSERT OR IGNORE INTO role_biro_access (role, nama_biro) VALUES
 ('biro_hukum','Biro Hukum'),('biro_adpem','Biro Administrasi Pembangunan'),('biro_perekonomian','Biro Perekonomian'),
 ('biro_pbj','Biro Pengadaan Barang dan Jasa'),('biro_adpim','Biro Administrasi Pimpinan'),('biro_umum','Biro Umum'),
 ('biro_organisasi','Biro Organisasi');
-
--- trigger: jalankan ulang seed RBAC (diagnostik)
