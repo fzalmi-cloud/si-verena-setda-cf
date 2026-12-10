@@ -1,13 +1,12 @@
 import TahunSelect from '@/components/TahunSelect';
 import { useAuth } from '@/lib/AuthContext';
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Bot, Loader2, CheckCircle2, AlertTriangle, FileText, Sparkles, ChevronRight } from 'lucide-react';
+import { Bot, Loader2, CheckCircle2, AlertTriangle, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 const BIRO_LIST = [
@@ -16,6 +15,27 @@ const BIRO_LIST = [
   'Biro Administrasi Pimpinan','Biro Umum','Biro Organisasi',
 ];
 const SETDA_NAME = 'Sekretariat Daerah / SETDA';
+
+// Backend /api/llm/generate mengembalikan { result }. Normalisasi agar aman untuk semua bentuk respons.
+const extractLLMText = (resp) => {
+  if (typeof resp === 'string') return resp;
+  const text = resp?.result ?? resp?.text ?? resp?.output ?? '';
+  return typeof text === 'string' ? text : '';
+};
+
+// Kerangka BAB cadangan saat AI tidak merespons — draft tetap dihasilkan & bisa diedit.
+const buildFallbackBab = (bab, konteks, alasan) => [
+  `## BAB ${bab.nomor} ${bab.judul}`,
+  '',
+  `> Kerangka otomatis (AI tidak merespons${alasan ? `: ${alasan}` : ''}). Silakan lengkapi narasi pada bagian ini.`,
+  '',
+  ...bab.sub.map(sub => `### ${sub.nomor} ${sub.judul}\n[Data belum tersedia di sistem] — perlu dilengkapi verifikator.`),
+  '',
+  '### Konteks Data yang Tersedia',
+  konteks,
+  '',
+  '[Perlu review verifikator]',
+].join('\n');
 
 const BAB_STRUKTUR = [
   { nomor: '1', judul: 'PENDAHULUAN', sub: [
@@ -169,57 +189,88 @@ export default function GenerateDraft({ onOpenDraft }) {
         biro_digunakan: biroDigunakan.join(', '),
       });
 
-      // Generate setiap BAB
+      // Generate setiap BAB — tahan kegagalan: draft tetap dibuat walau AI gagal.
+      const babItems = [];
       let babUrutan = 1;
+      let babGagal = 0;
       for (const bab of BAB_STRUKTUR) {
         setProgress({ step: babUrutan + 1, total: BAB_STRUKTUR.length + 2, label: `Generate BAB ${bab.nomor} — ${bab.judul}...` });
-        
-        const prompt = buildPromptForBab(bab.nomor, bab.judul, konteks);
-        
-        const result = await api.generateLLM(prompt, {
-          model: '@cf/qwen/qwen3-30b-a3b-fp8',
-        });
 
         const sumber = [
           ...biroDigunakan.map(b => `Renja ${b}`),
           ...fileRef.map(f => f.judul).slice(0, 5),
         ];
 
-        await api.create('draft', {
-          draft_id: draft.id,
-          nomor_bab: bab.nomor,
+        let isiBab;
+        try {
+          const prompt = buildPromptForBab(bab.nomor, bab.judul, konteks);
+          const resp = await api.generateLLM(prompt, { model: '@cf/qwen/qwen3-30b-a3b-fp8' });
+          isiBab = extractLLMText(resp);
+          if (!isiBab.trim()) throw new Error('Respons AI kosong');
+        } catch (err) {
+          // Fallback: tetap hasilkan kerangka BAB yang bisa diedit verifikator.
+          babGagal++;
+          isiBab = buildFallbackBab(bab, konteks, err?.message);
+        }
+
+        babItems.push({
+          nomor_bab: String(bab.nomor),
           judul_bab: `BAB ${bab.nomor} ${bab.judul}`,
-          isi_bab: result,
+          isi_bab: isiBab,
           status_bab: 'draft_otomatis',
-          sumber_data: sumber.join(', '),
+          sumber_data: sumber,
           urutan: babUrutan,
         });
 
-        // Buat sub-bab (placeholder)
+        // Sub-bab (placeholder)
+        let subIdx = 1;
         for (const sub of bab.sub) {
-          await api.create('draft', {
-            draft_id: draft.id,
-            nomor_bab: sub.nomor,
-            judul_bab: sub.judul,
+          babItems.push({
+            nomor_bab: String(sub.nomor),
+            judul_bab: String(sub.judul),
             isi_bab: `[Lihat narasi di BAB ${bab.nomor}]`,
             status_bab: 'draft_otomatis',
-            sumber_data: sumber.join(', '),
-            urutan: babUrutan + 0.1,
+            sumber_data: sumber,
+            urutan: babUrutan + subIdx / 10,
           });
+          subIdx++;
         }
         babUrutan++;
       }
 
-      // Buat ringkasan eksekutif
+      // Simpan seluruh BAB lewat endpoint khusus (bukan membuat draft baru).
+      setProgress({ step: BAB_STRUKTUR.length + 1, total: BAB_STRUKTUR.length + 2, label: 'Menyimpan BAB...' });
+      await api.request(`/api/draft/${draft.id}/bab/bulk`, {
+        method: 'POST',
+        body: JSON.stringify({ items: babItems, replace: true }),
+      });
+
+      // Ringkasan eksekutif (opsional — gagal tidak membatalkan draft)
       setProgress({ step: BAB_STRUKTUR.length + 2, total: BAB_STRUKTUR.length + 2, label: 'Menyusun ringkasan eksekutif...' });
-      const ringkasan = await api.generateLLM(
-        `Buat ringkasan eksekutif singkat (maksimal 300 kata) untuk Draft Renja Sekretariat Daerah Provinsi Sumatera Barat Tahun ${tahun} berdasarkan konteks berikut:\n\n${konteks}\n\nGunakan bahasa formal pemerintahan. Jika data tidak tersedia tulis [Data belum tersedia].`,
-        { model: '@cf/qwen/qwen3-30b-a3b-fp8' }
-      );
+      let ringkasan = '';
+      try {
+        const resp = await api.generateLLM(
+          `Buat ringkasan eksekutif singkat (maksimal 300 kata) untuk Draft Renja Sekretariat Daerah Provinsi Sumatera Barat Tahun ${tahun} berdasarkan konteks berikut:\n\n${konteks}\n\nGunakan bahasa formal pemerintahan. Jika data tidak tersedia tulis [Data belum tersedia].`,
+          { model: '@cf/qwen/qwen3-30b-a3b-fp8' }
+        );
+        ringkasan = extractLLMText(resp);
+      } catch {
+        ringkasan = '';
+      }
+      if (!ringkasan.trim()) {
+        ringkasan = `Ringkasan eksekutif belum dapat disusun otomatis (AI tidak merespons).\n\nStatus data: ${biroDigunakan.length} dari ${BIRO_LIST.length} biro tersedia.\n\n[Data belum tersedia di sistem] — silakan lengkapi lalu perbarui ringkasan ini.`;
+      }
       await api.update('draft', draft.id, { ringkasan_eksekutif: ringkasan });
 
       qc.invalidateQueries({ queryKey: ['draft-renja-list'] });
-      toast.success('Draft Renja Setda berhasil digenerate!');
+      qc.invalidateQueries({ queryKey: ['draft-bab', draft.id] });
+      qc.invalidateQueries({ queryKey: ['draft-detail', draft.id] });
+
+      if (babGagal > 0) {
+        toast.warning(`Draft dibuat dengan ${babGagal} BAB memakai kerangka cadangan (AI tidak merespons). Silakan lengkapi di Editor Draft.`);
+      } else {
+        toast.success('Draft Renja Setda berhasil digenerate!');
+      }
       if (onOpenDraft) onOpenDraft(draft.id);
       else navigate(`/penyusunan/editor/${draft.id}`);
     } catch (err) {
@@ -232,6 +283,7 @@ export default function GenerateDraft({ onOpenDraft }) {
 
   const biroSiap = BIRO_LIST.filter(b => dokumen.some(d => d.nama_biro === b)).length;
   const adaSetda = dokumen.some(d => d.nama_biro === SETDA_NAME);
+  const dataBelumLengkap = biroSiap < BIRO_LIST.length || !adaSetda;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -328,11 +380,22 @@ export default function GenerateDraft({ onOpenDraft }) {
         </ul>
       </div>
 
-      <Button onClick={handleGenerate} disabled={generating || biroSiap === 0} className="w-full h-12 text-base gap-2">
+      {dataBelumLengkap && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <p>
+            Data belum lengkap ({biroSiap}/{BIRO_LIST.length} biro{adaSetda ? '' : ', Draft Renja Setda belum ada'}).
+            Draft <strong>tetap dapat dihasilkan</strong>; bagian yang datanya kosong akan ditandai{' '}
+            <code>[Data belum tersedia di sistem]</code> untuk dilengkapi verifikator.
+          </p>
+        </div>
+      )}
+
+      <Button onClick={handleGenerate} disabled={generating} className="w-full h-12 text-base gap-2">
         {generating ? (
           <><Loader2 className="w-5 h-5 animate-spin" /> Sedang Generate Draft...</>
         ) : (
-          <><Sparkles className="w-5 h-5" /> Generate Draft Renja Setda dengan AI</>
+          <><Sparkles className="w-5 h-5" /> Generate Draft Renja Setda dengan AI{dataBelumLengkap ? ' (Data Sebagian)' : ''}</>
         )}
       </Button>
     </div>

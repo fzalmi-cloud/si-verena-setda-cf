@@ -354,6 +354,50 @@ draftRoutes.delete('/:id', async (c) => {
   return c.json({ message: 'Draft berhasil dihapus' });
 });
 
+// POST /api/draft/:id/bab/bulk — simpan banyak BAB sekaligus (dipakai Generate Draft)
+draftRoutes.post('/:id/bab/bulk', async (c) => {
+  try {
+    const draftId = c.req.param('id');
+    const { items, replace } = await c.req.json();
+    if (!Array.isArray(items)) return c.json({ error: 'items wajib array' }, 400);
+
+    const draft: any = await c.env.DB.prepare('SELECT id FROM draft_renja_setda WHERE id = ?').bind(draftId).first();
+    if (!draft) return c.json({ error: 'Draft tidak ditemukan' }, 404);
+
+    if (replace) {
+      await c.env.DB.prepare('DELETE FROM draft_renja_bab WHERE draft_id = ?').bind(draftId).run();
+    }
+
+    let created = 0;
+    const ids: string[] = [];
+    for (const item of items) {
+      const id = crypto.randomUUID();
+      const sumber = item.sumber_data === undefined || item.sumber_data === null
+        ? null
+        : (typeof item.sumber_data === 'string' ? item.sumber_data : JSON.stringify(item.sumber_data));
+      await c.env.DB.prepare(
+        `INSERT INTO draft_renja_bab (id, draft_id, nomor_bab, judul_bab, isi_bab, status_bab, sumber_data, urutan)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        id,
+        draftId,
+        String(item.nomor_bab ?? ''),
+        String(item.judul_bab ?? ''),
+        item.isi_bab ?? '',
+        item.status_bab || 'draft_otomatis',
+        sumber,
+        item.urutan ?? created + 1
+      ).run();
+      created++;
+      ids.push(id);
+    }
+
+    return c.json({ message: `${created} BAB disimpan`, created, ids }, 201);
+  } catch (error: any) {
+    return c.json({ error: 'Gagal simpan BAB', detail: error.message }, 500);
+  }
+});
+
 // ── CRUD Rekap Biro (draft_renja_rekap_biro) ─────────────────────────────────
 
 // GET /api/draft/:id/rekap — list rekap biro utk draft

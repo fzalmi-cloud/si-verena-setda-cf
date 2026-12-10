@@ -127,11 +127,13 @@ export default function EditorDraft({ draftId: propDraftId, onBack }) {
     if (!activeBab || regenerating) return;
     setRegenerating(true);
     try {
-      const result = await api.generateLLM(
+      const resp = await api.generateLLM(
         `Kamu adalah asisten penyusun Renja pemerintahan. Susun ulang bagian "${activeBab.judul_bab}" dari Draft Renja Sekretariat Daerah Provinsi Sumatera Barat Tahun ${draft?.tahun || 2027}. Gunakan bahasa formal pemerintahan. Jika data tidak tersedia tulis [Data belum tersedia di sistem]. Cantumkan sumber data di akhir. Isi sebelumnya:\n\n${activeBab.isi_bab}`,
         { model: '@cf/qwen/qwen3-30b-a3b-fp8' }
       );
-      setEditContent(result);
+      const teks = typeof resp === 'string' ? resp : (typeof resp?.result === 'string' ? resp.result : '');
+      if (!teks.trim()) throw new Error('Respons AI kosong');
+      setEditContent(teks);
       setEditMode(true);
       toast.success('Regenerasi selesai — tinjau dan simpan jika sesuai');
     } catch (err) {
