@@ -4,7 +4,6 @@ import { api } from '@/api/client';
 import { useUpload } from '@/hooks/useUpload';
 import { getFileUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -14,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CatatanBappedaSection from '@/components/verifikasi/CatatanBappedaSection';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
+import { invalidateDataViews } from '@/lib/dataSync';
 
 const JENIS_LABELS = {
   pedoman_renja: { label: 'Pedoman Renja', color: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -56,7 +56,7 @@ export default function FileReferensi() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete("file-ref", id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['file-referensi'] });
+      invalidateDataViews(queryClient);
       toast.success('File referensi dihapus');
       setDeleteTarget(null);
     },
@@ -125,7 +125,7 @@ export default function FileReferensi() {
         await api.bulkCreate('file-ref', items);
       }
 
-      queryClient.invalidateQueries({ queryKey: ['file-referensi'] });
+      invalidateDataViews(queryClient);
 
       const errCount = (result.errors || []).length;
       if (errCount > 0) {

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import PemeriksaanPanel from '@/components/pemeriksaan/PemeriksaanPanel';
 import {
-  CheckCircle2, AlertTriangle, XCircle, Clock, Eye,
+  CheckCircle2, AlertTriangle, Clock, Eye,
   BarChart2, ChevronRight, Bot, RefreshCw, Building2, ClipboardCheck
 } from 'lucide-react';
 import { SETDA_NAME } from '@/pages/UploadRenja';
@@ -44,11 +44,13 @@ function SkorBar({ label, skor, color }) {
 }
 
 // Halaman GABUNGAN: Status Pemeriksaan (ringkasan semua biro) + Pemeriksaan Detail
-export default function StatusPemeriksaan() {
+export default function StatusPemeriksaan({ tahun: tahunProp, onTahunChange }) {
   const { user, access } = useAuth();
   const role = user?.role;
   const params = new URLSearchParams(window.location.search);
-  const [tahun, setTahun] = useState(params.get('tahun') || '2027');
+  const [tahunLokal, setTahunLokal] = useState(params.get('tahun') || '2027');
+  const tahun = tahunProp ?? tahunLokal;
+  const setTahun = onTahunChange ?? setTahunLokal;
   const [selectedBiro, setSelectedBiro] = useState(params.get('biro') || '');
   const [expand, setExpand] = useState(null);
 

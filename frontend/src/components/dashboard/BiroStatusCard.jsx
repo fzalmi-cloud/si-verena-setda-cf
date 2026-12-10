@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { fmt2, toNumber } from '@/lib/format';
 import { CheckCircle2, AlertTriangle, Clock, Send, FileText, Eye } from 'lucide-react';
 
 const STATUS_CONFIG = {
@@ -94,7 +95,7 @@ export default function BiroStatusCard({ skor, dokumenCount = 0 }) {
         {total !== null ? (
           <>
             <span className={cn('text-4xl font-display font-bold leading-none', SCORE_COLOR(total))}>
-              {total}
+              {fmt2(total)}
             </span>
             <span className="text-sm text-muted-foreground mb-1">/100</span>
           </>
@@ -112,7 +113,7 @@ export default function BiroStatusCard({ skor, dokumenCount = 0 }) {
       <div className="w-full h-2 bg-black/10 rounded-full overflow-hidden">
         <div
           className={cn('h-full rounded-full transition-all duration-700', cfg.barColor)}
-          style={{ width: `${total ?? 0}%` }}
+          style={{ width: `${toNumber(total)}%` }}
         />
       </div>
 
@@ -126,10 +127,10 @@ export default function BiroStatusCard({ skor, dokumenCount = 0 }) {
                 <div className="flex-1 h-1 bg-black/10 rounded-full overflow-hidden">
                   <div
                     className={cn('h-full rounded-full', cfg.barColor)}
-                    style={{ width: `${value ?? 0}%` }}
+                    style={{ width: `${toNumber(value)}%` }}
                   />
                 </div>
-                <span className="text-[9px] font-semibold text-foreground/70 w-5 text-right">{value ?? '–'}</span>
+                <span className="text-[9px] font-semibold text-foreground/70 w-5 text-right">{value === null || value === undefined ? '–' : fmt2(value)}</span>
               </div>
             </div>
           ))}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BookMarked } from 'lucide-react';
+import TahunSelect from '@/components/TahunSelect';
 
 import Dashboard from '@/pages/Dashboard';
 import UploadRenja from '@/pages/UploadRenja';
@@ -31,6 +32,20 @@ export default function RenjaMurni() {
     return t || 'dashboard';
   });
 
+  // Tahun aktif dibagikan ke SEMUA tab agar dashboard, upload, revisi,
+  // pemeriksaan, hasil verifikasi, riwayat, dan referensi menampilkan data yang sama.
+  const [tahun, setTahun] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get('tahun');
+    return t || '2027';
+  });
+
+  const setTahunAndUrl = (v) => {
+    setTahun(String(v));
+    const u = new URLSearchParams(window.location.search);
+    u.set('tahun', String(v));
+    window.history.replaceState({}, '', `?${u.toString()}`);
+  };
+
   // Sinkronkan tab ke URL (mis. ?tab=upload-renja) agar refresh tidak kehilangan posisi
   const setTabAndUrl = (v) => {
     setTab(v);
@@ -51,15 +66,23 @@ export default function RenjaMurni() {
     <div className="space-y-5">
       {/* Header halaman gabungan */}
       <div className="bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/20 rounded-xl p-5">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <BookMarked className="w-5 h-5 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <BookMarked className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-display font-bold">RENJA (MURNI/AWAL)</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Sistem penyusunan, verifikasi dan monitoring Renja Murni/Awal — {isBiro ? 'untuk Biro' : 'untuk Biro, Verifikator dan Administrator'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-display font-bold">RENJA (MURNI/AWAL)</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Sistem penyusunan, verifikasi dan monitoring Renja Murni/Awal — {isBiro ? 'untuk Biro' : 'untuk Biro, Verifikator dan Administrator'}
-            </p>
+          <div className="flex items-center gap-2">
+            <label className="text-[10px] text-muted-foreground uppercase tracking-wide">Tahun Aktif</label>
+            <div className="w-28">
+              <TahunSelect value={tahun} onValueChange={setTahunAndUrl} />
+            </div>
           </div>
         </div>
       </div>
@@ -76,7 +99,7 @@ export default function RenjaMurni() {
 
         {tabs.map(t => (
           <TabsContent key={t.value} value={t.value} className="mt-4">
-            <t.component />
+            <t.component tahun={tahun} onTahunChange={setTahunAndUrl} />
           </TabsContent>
         ))}
       </Tabs>

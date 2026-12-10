@@ -5,6 +5,7 @@ import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { fmt2, toNumber } from '@/lib/format';
 
 const statusConfig = {
   draft: { label: 'Draft', class: 'bg-muted text-muted-foreground' },
@@ -46,11 +47,11 @@ export default function BiroProgressTable({ skorData = [] }) {
                 <TableCell className="font-medium text-sm">{item.nama_biro}</TableCell>
                 <TableCell className="text-center">
                   <span className={cn("font-display font-bold text-lg", scoreColor)}>
-                    {item.skor_total || 0}
+                    {fmt2(item.skor_total)}
                   </span>
                 </TableCell>
                 <TableCell>
-                  <Progress value={item.skor_total || 0} className="h-2" />
+                  <Progress value={toNumber(item.skor_total)} className="h-2" />
                 </TableCell>
                 <TableCell className="text-center">
                   <Badge variant="outline" className={cn("text-[10px] font-medium", status.class)}>

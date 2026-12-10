@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
+import { invalidateDataViews } from '@/lib/dataSync';
 import { api } from '@/api/client';
 import { getFileUrl } from "@/lib/utils";
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
@@ -76,8 +77,7 @@ export default function DokumenDiunggah() {
   const deleteMutation = useMutation({
     mutationFn: (id) => api.delete("dokumenrenja", id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-all'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja'] });
+      invalidateDataViews(queryClient);
       toast.success('Dokumen berhasil dihapus');
       setDeleteTarget(null);
     },
@@ -99,8 +99,7 @@ export default function DokumenDiunggah() {
     setBulkBusy(true);
     try {
       const res = await api.bulkDelete('dokumen', selectedIds);
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-all'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja'] });
+      invalidateDataViews(queryClient);
       toast.success(res.message || `${selectedIds.length} dokumen dihapus`);
       setSelectedIds([]);
       setBulkDeleteOpen(false);
@@ -116,8 +115,7 @@ export default function DokumenDiunggah() {
     setBulkBusy(true);
     try {
       const res = await api.bulkUpdate('dokumen', selectedIds, { status_dokumen: bulkNewStatus });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-all'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja'] });
+      invalidateDataViews(queryClient);
       toast.success(res.message || `Status ${selectedIds.length} dokumen diperbarui`);
       setSelectedIds([]);
       setBulkNewStatus('');

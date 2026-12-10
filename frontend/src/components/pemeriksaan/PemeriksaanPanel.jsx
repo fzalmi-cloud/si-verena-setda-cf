@@ -2,6 +2,7 @@ import TahunSelect from '@/components/TahunSelect';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
+import { invalidateDataViews } from '@/lib/dataSync';
 import { api } from '@/api/client';
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
 import { getFileUrl } from '@/lib/utils';
@@ -136,9 +137,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
       });
 
       await upsertSkor({ status_final: 'sedang_diperiksa' });
-
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-read'] });
+      invalidateDataViews(queryClient);
       toast.success('Pemeriksaan AI selesai! Silakan review dan ambil keputusan.');
     } catch (err) {
       toast.error('Terjadi kesalahan saat pemeriksaan otomatis');
@@ -186,9 +185,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
         status_final: 'layak_kirim',
         ...(catatan ? { catatan_upload: catatan } : {}),
       });
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-read'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-dokumen'] });
+      invalidateDataViews(queryClient);
       toast.success('Dokumen disetujui dan ditandai Layak Kirim!');
     } finally {
       setSaving(false);
@@ -208,9 +205,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
           });
         }
       }
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-read'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-dokumen'] });
+      invalidateDataViews(queryClient);
       toast.success('Dokumen ditolak. Biro diminta melakukan revisi.');
     } finally {
       setSaving(false);
@@ -234,9 +229,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
         ...scores,
         status_final: scores.skor_total >= 75 ? 'layak_kirim' : 'perlu_revisi',
       });
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-read'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-dokumen'] });
+      invalidateDataViews(queryClient);
       toast.success('Intervensi disimpan. Skor diperbarui.');
     } finally {
       setSaving(false);
@@ -249,9 +242,7 @@ export default function PemeriksaanPanel({ biro: initialBiro = '', tahun: initia
     try {
       await api.request('/api/pemeriksaan/reset', { method: 'POST', body: JSON.stringify({ nama_biro: selectedBiro, tahun: parseInt(tahun) }) });
       await api.request('/api/skor/reset', { method: 'POST', body: JSON.stringify({ nama_biro: selectedBiro, tahun: parseInt(tahun) }) });
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-read'] });
-      queryClient.invalidateQueries({ queryKey: ['skor-dokumen'] });
+      invalidateDataViews(queryClient);
       toast.success('Pemeriksaan direset. Jalankan AI ulang untuk memulai.');
       setResetOpen(false);
     } catch (err) {

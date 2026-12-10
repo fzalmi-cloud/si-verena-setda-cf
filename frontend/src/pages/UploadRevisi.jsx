@@ -4,13 +4,13 @@ import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { useUpload } from '@/hooks/useUpload';
 import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/roleAccess';
+import { invalidateDataViews } from '@/lib/dataSync';
 import { getFileUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TahunSelect from '@/components/TahunSelect';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Upload, FileText, CheckCircle2, X, Loader2, FileUp, AlertCircle, GitCompare, ExternalLink, Clock, ArrowRight } from 'lucide-react';
+import { Upload, CheckCircle2, X, Loader2, FileUp, AlertCircle, GitCompare, ExternalLink, Clock, ArrowRight } from 'lucide-react';
 import { SETDA_NAME } from '@/pages/UploadRenja';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -58,13 +58,15 @@ function TemuanCard({ item }) {
   );
 }
 
-export default function UploadRevisi() {
+export default function UploadRevisi({ tahun: tahunProp, onTahunChange }) {
   const { user, access } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const { upload, uploading: isUploading } = useUpload();
+  const [tahunLokal, setTahunLokal] = useState('2027');
+  const tahun = tahunProp ?? tahunLokal;
+  const setTahun = onTahunChange ?? setTahunLokal;
   const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
-  const [tahun, setTahun] = useState('2027');
   const [catatan, setCatatan] = useState('');
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -116,8 +118,7 @@ export default function UploadRevisi() {
   const saveMutation = useMutation({
     mutationFn: (data) => api.create("dokumenrenja", data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['dokumen-revisi-list'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-narasi'] });
+      invalidateDataViews(queryClient);
       toast.success('Dokumen revisi berhasil diunggah! Silakan jalankan pemeriksaan AI ulang.');
       setFile(null);
       setUploadedFile(null);

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { fmt2 } from '@/lib/format';
 
 const STATUS_META = [
   { key: 'perlu_revisi', label: 'Perlu Revisi', color: 'hsl(38, 92%, 50%)' },
@@ -41,7 +42,7 @@ export default function StatusDonutChart({ skorData = [], biroList = [] }) {
         <Tooltip
           content={({ active, payload }) => active && payload?.length ? (
             <div className="bg-card border border-border rounded-lg p-2 shadow-lg text-xs">
-              <span className="font-semibold">{payload[0].name}</span>: <span className="font-bold">{payload[0].value} biro</span>
+              <span className="font-semibold">{payload[0].name}</span>: <span className="font-bold">{fmt2(payload[0].value)} biro</span>
             </div>
           ) : null}
         />

@@ -3,6 +3,7 @@ import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useUpload } from '@/hooks/useUpload';
 import { useAuth } from '@/lib/AuthContext';
+import { invalidateDataViews } from '@/lib/dataSync';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TahunSelect from '@/components/TahunSelect';
@@ -128,8 +129,7 @@ export default function UploadDokumen() {
         ids = res.ids || [];
       }
 
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-all'] });
+      invalidateDataViews(queryClient);
 
       const errCount = (result.errors || []).length;
       const msg = `${ids.length} dokumen berhasil diunggah${errCount ? `, ${errCount} gagal` : ''}`;

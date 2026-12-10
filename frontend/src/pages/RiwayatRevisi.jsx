@@ -4,6 +4,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { getFileUrl } from "@/lib/utils";
 import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/roleAccess';
+import { invalidateDataViews } from '@/lib/dataSync';
+import TahunSelect from '@/components/TahunSelect';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -37,9 +39,9 @@ export default function RiwayatRevisi() {
   const dokumen = Array.isArray(dokumenResp?.data) ? dokumenResp.data : [];
 
   const { data: revisiResp } = useQuery({
-    queryKey: ['revisi-list', selectedBiro],
+    queryKey: ['revisi-list', selectedBiro, tahun],
     queryFn: () => selectedBiro
-      ? api.list("riwayatrevisi", { nama_biro: selectedBiro, limit: 50 })
+      ? api.list("riwayatrevisi", { nama_biro: selectedBiro, tahun: parseInt(tahun), limit: 50 })
       : { data: [] },
     enabled: !!selectedBiro,
   });
@@ -58,8 +60,7 @@ export default function RiwayatRevisi() {
       if (item.type === 'revisi') await api.delete('revisi', item.id);
       else await api.delete('dokumenrenja', item.id);
       toast.success('Riwayat dihapus');
-      queryClient.invalidateQueries({ queryKey: ['dokumen-riwayat'] });
-      queryClient.invalidateQueries({ queryKey: ['revisi-list'] });
+      invalidateDataViews(queryClient);
     } catch (err) {
       toast.error('Gagal hapus: ' + err.message);
     } finally {
@@ -86,6 +87,10 @@ export default function RiwayatRevisi() {
               {!isRestrictedRole(role, access) && <SelectItem value={SETDA_NAME}>{SETDA_NAME}</SelectItem>}
             </SelectContent>
           </Select>
+        </div>
+        <div className="w-32">
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Tahun</label>
+          <TahunSelect value={tahun} onValueChange={setTahun} />
         </div>
       </div>
 

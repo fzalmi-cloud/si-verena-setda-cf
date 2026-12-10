@@ -7,7 +7,7 @@ import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CHECKLIST_ITEMS, KATEGORI_LABELS, STATUS_LABELS, STATUS_COLORS } from '@/lib/pemeriksaanRules';
+import { CHECKLIST_ITEMS, KATEGORI_LABELS, STATUS_LABELS } from '@/lib/pemeriksaanRules';
 import ScoreGauge from '@/components/dashboard/ScoreGauge';
 import ChecklistSection from '@/components/pemeriksaan/ChecklistSection';
 import PerbandinganRevisi from '@/components/pemeriksaan/PerbandinganRevisi';
@@ -20,12 +20,14 @@ import LaporanPDFGenerator from '@/components/laporan/LaporanPDFGenerator';
 import { exportVerifikasiExcel } from '@/components/laporan/ExportExcel';
 import { exportVerifikasiWord } from '@/components/laporan/ExportWord';
 
-export default function HasilVerifikasi() {
+export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
   const { user, access } = useAuth();
   const role = user?.role;
   const urlParams = new URLSearchParams(window.location.search);
   const [selectedBiro, setSelectedBiro] = useState(urlParams.get('biro') || getSingleBiroForRole(role, access) || '');
-  const [tahun, setTahun] = useState('2027');
+  const [tahunLokal, setTahunLokal] = useState('2027');
+  const tahun = tahunProp ?? tahunLokal;
+  const setTahun = onTahunChange ?? setTahunLokal;
 
   const { data: allBiroResp } = useQuery({
     queryKey: ['biro-list'],

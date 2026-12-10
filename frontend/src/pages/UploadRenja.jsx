@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { useUpload } from '@/hooks/useUpload';
 import { filterBiroByRole, getSingleBiroForRole, isRestrictedRole } from '@/lib/roleAccess';
+import { invalidateDataViews } from '@/lib/dataSync';
 import { getFileUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -52,13 +53,15 @@ const STATUS_CONFIG = {
   gagal: { label: 'Gagal', cls: 'bg-red-50 text-red-700 border-red-200' },
 };
 
-export default function UploadRenja() {
+export default function UploadRenja({ tahun: tahunProp, onTahunChange }) {
   const { user, access } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const { upload, uploading: isUploading } = useUpload();
+  const [tahunLokal, setTahunLokal] = useState('2027');
+  const tahun = tahunProp ?? tahunLokal;
+  const setTahun = onTahunChange ?? setTahunLokal;
   const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
-  const [tahun, setTahun] = useState('2027');
   const [jenisDokumen, setJenisDokumen] = useState('renja_biro');
   const [catatan, setCatatan] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -149,14 +152,12 @@ export default function UploadRenja() {
       }
 
       await api.update('dokumen', dokumen.id, { status_upload: 'selesai_diproses' });
-      queryClient.invalidateQueries({ queryKey: ['skor-dokumen'] });
-      queryClient.invalidateQueries({ queryKey: ['hasil-pemeriksaan'] });
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-upload'] });
+      invalidateDataViews(queryClient);
       toast.success(`Pemeriksaan selesai! Skor total: ${scores.skor_total}. Lihat detail di Pemeriksaan Detail.`);
     } catch (err) {
       await api.update('dokumen', dokumen.id, { status_upload: 'gagal' });
       setAiError('Pemeriksaan AI gagal: ' + err.message + '. Anda dapat melakukan input manual di halaman Pemeriksaan Detail.');
-      queryClient.invalidateQueries({ queryKey: ['dokumen-renja-upload'] });
+      invalidateDataViews(queryClient);
     } finally {
       setAiProgress(null);
     }
@@ -224,8 +225,7 @@ export default function UploadRenja() {
       toast.error('Gagal menyimpan dokumen: ' + err.message);
       return;
     }
-    queryClient.invalidateQueries({ queryKey: ['dokumen-renja'] });
-    queryClient.invalidateQueries({ queryKey: ['dokumen-renja-upload'] });
+    invalidateDataViews(queryClient);
     setUploadedFile(null);
     setCatatan('');
 

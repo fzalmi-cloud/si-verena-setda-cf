@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
+import { fmt2, toNumber } from '@/lib/format';
 
 const scoreColor = (score) => {
   if (score >= 75) return 'hsl(152, 60%, 40%)';
@@ -25,7 +26,7 @@ export default function ReadinessBarChart({ biroList = [], skorData = [] }) {
       return {
         nama: short,
         namaFull: nama,
-        skor: skor?.skor_total ?? 0,
+        skor: toNumber(skor?.skor_total),
         status: skor?.status_final || 'draft',
       };
     }).sort((a, b) => (a.skor || 0) - (b.skor || 0));
@@ -53,7 +54,7 @@ export default function ReadinessBarChart({ biroList = [], skorData = [] }) {
             return (
               <div className="bg-card border border-border rounded-lg p-2.5 shadow-lg text-xs">
                 <p className="font-bold mb-1">{d.namaFull}</p>
-                <p className="text-muted-foreground">Skor: <span className="font-semibold text-foreground">{d.skor || 0}</span></p>
+                <p className="text-muted-foreground">Skor: <span className="font-semibold text-foreground">{fmt2(d.skor)}</span></p>
                 <p className="text-muted-foreground">Status: <span className="font-semibold text-foreground">{d.status.replace(/_/g, ' ')}</span></p>
               </div>
             );
