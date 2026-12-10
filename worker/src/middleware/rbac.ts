@@ -17,6 +17,9 @@ export interface AccessProfile {
   source: 'database' | 'fallback';
 }
 
+const ACCESS_CACHE_TTL_MS = 30_000;
+const accessProfileCache = new Map<string, { profile: AccessProfile; expiresAt: number }>();
+
 const ALL_PERMISSIONS = [
   'renja_murni.view', 'renja_perubahan.view', 'documents.upload', 'documents.delete',
   'documents.all', 'verification.run', 'verification.manage', 'setda.manage',
@@ -72,24 +75,58 @@ function fallbackProfile(payload: any): AccessProfile {
 
 export async function loadAccessProfile(db: D1Database, payload: any): Promise<AccessProfile> {
   const fallback = fallbackProfile(payload);
+  const role = payload?.role || '';
+
+  // Lingkup biro bisa bergantung pada user (role generik biro_pengusul), jadi ikut jadi kunci cache.
+  const cacheKey = role === 'biro_pengusul' ? `biro_pengusul:${payload?.nama_biro || ''}` : role;
+  const now = Date.now();
+  const cached = accessProfileCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) return cached.profile;
+
   try {
-    const role = payload?.role || '';
-    const [permissionResult, setting, biroResult] = await Promise.all([
-      db.prepare('SELECT permission_key FROM role_permissions WHERE role = ? AND allowed = 1 ORDER BY permission_key').bind(role).all(),
-      db.prepare('SELECT all_biro FROM role_access_settings WHERE role = ?').bind(role).first(),
-      db.prepare('SELECT nama_biro FROM role_biro_access WHERE role = ? ORDER BY nama_biro').bind(role).all(),
+    // Satu round-trip D1: batch tiga query ringan sekaligus.
+    const [permissionResult, settingResult, biroResult] = await db.batch([
+      db.prepare('SELECT permission_key FROM role_permissions WHERE role = ? AND allowed = 1 ORDER BY permission_key').bind(role),
+      db.prepare('SELECT all_biro FROM role_access_settings WHERE role = ?').bind(role),
+      db.prepare('SELECT nama_biro FROM role_biro_access WHERE role = ? ORDER BY nama_biro').bind(role),
     ]);
-    const permissions = (permissionResult.results as any[]).map(r => String(r.permission_key));
-    const allowedBiros = (biroResult.results as any[]).map(r => String(r.nama_biro));
-    return {
+
+    const permissions = ((permissionResult?.results || []) as any[]).map(r => String(r.permission_key));
+    const allowedBiros = ((biroResult?.results || []) as any[]).map(r => String(r.nama_biro));
+    const settingRow = ((settingResult?.results || []) as any[])[0];
+
+    // Role belum pernah dikonfigurasi sama sekali -> pakai matriks bawaan (aman).
+    if (!settingRow && permissions.length === 0 && allowedBiros.length === 0) {
+      accessProfileCache.set(cacheKey, { profile: fallback, expiresAt: now + ACCESS_CACHE_TTL_MS });
+      return fallback;
+    }
+
+    let scopedBiros = allowedBiros;
+    // role biro_pengusul belum dipetakan ke master biro: gunakan biro milik user.
+    if (role === 'biro_pengusul' && scopedBiros.length === 0 && payload?.nama_biro) {
+      scopedBiros = [String(payload.nama_biro)];
+    }
+
+    const profile: AccessProfile = {
       permissions,
-      all_biro: Number((setting as any)?.all_biro || 0) === 1,
-      allowed_biros: allowedBiros,
+      all_biro: Number(settingRow?.all_biro || 0) === 1,
+      allowed_biros: scopedBiros,
       source: 'database',
     };
+    accessProfileCache.set(cacheKey, { profile, expiresAt: now + ACCESS_CACHE_TTL_MS });
+    return profile;
   } catch {
     // Tabel belum ada (local/masa transisi deploy): gunakan matriks aman bawaan.
     return fallback;
+  }
+}
+
+// Cache singkat per isolate untuk menekan rows read D1. Perubahan Admin berlaku maksimal
+// setelah ACCESS_CACHE_TTL_MS; cache juga langsung dibersihkan di isolate yang menyimpan.
+export function invalidateAccessCache(role?: string) {
+  if (!role) { accessProfileCache.clear(); return; }
+  for (const key of [...accessProfileCache.keys()]) {
+    if (key === role || key.startsWith(`${role}:`)) accessProfileCache.delete(key);
   }
 }
 

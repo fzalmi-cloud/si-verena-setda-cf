@@ -123,7 +123,7 @@ export default function KelolaHakAkses() {
         allowed_biros: result.allowed_biros || [],
       } : r));
       setDirty(false);
-      toast.success(`Hak akses ${roleLabel(selectedRole)} tersimpan. Pengguna role ini perlu refresh halaman.`);
+      toast.success(`Hak akses ${roleLabel(selectedRole)} tersimpan. Berlaku maks. 30 detik; pengguna perlu refresh halaman.`);
     } catch (err) {
       toast.error('Gagal menyimpan: ' + err.message);
     } finally {
@@ -152,8 +152,9 @@ export default function KelolaHakAkses() {
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2 text-xs text-amber-800">
         <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
         <p>
-          Perubahan berlaku pada request berikutnya. Pengguna yang sedang login perlu <strong>refresh halaman</strong> agar menu menyesuaikan.
-          Role <strong>Administrator</strong> selalu menyimpan izin Kelola Pengguna dan Kelola Hak Akses untuk mencegah sistem terkunci.
+          Perubahan berlaku maksimal <strong>±30 detik</strong> setelah disimpan. Pengguna yang sedang login perlu
+          <strong>refresh halaman</strong> agar menu menyesuaikan. Role <strong>Administrator</strong> selalu menyimpan izin
+          Kelola Pengguna dan Kelola Hak Akses untuk mencegah sistem terkunci.
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Bindings } from '../index';
-import { getAccessProfile, getJwtPayload, hasPermission } from '../middleware/rbac';
+import { getAccessProfile, getJwtPayload, hasPermission, invalidateAccessCache } from '../middleware/rbac';
 
 export const accessRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -105,6 +105,7 @@ accessRoutes.put('/roles/:role', async (c) => {
     }
   }
   await c.env.DB.batch(statements);
+  invalidateAccessCache(role);
 
   const payload = getJwtPayload(c);
   try {
