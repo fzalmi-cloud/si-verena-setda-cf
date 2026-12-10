@@ -94,7 +94,7 @@ app.route('/api/catatan-bappeda', catatanBappedaRoutes);
 app.route('/api/perubahan', perubahanRoutes);
 app.route('/api/access', accessRoutes);
 
-// User management — HANYA admin (requireRole di dalam userRoutes)
+// User management — mengikuti izin dinamis users.manage (default: Administrator)
 app.route('/api/user', userRoutes);
 
 // Health check

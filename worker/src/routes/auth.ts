@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import type { Bindings } from '../index';
-import { authMiddleware, requireRole } from '../middleware/auth';
+import { authMiddleware } from '../middleware/auth';
+import { hasPermission } from '../middleware/rbac';
 
 export const authRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -181,8 +182,11 @@ authRoutes.post('/verify-token', async (c) => {
 
 export const userRoutes = new Hono<{ Bindings: Bindings }>();
 
-// Semua endpoint user hanya untuk admin
-userRoutes.use('*', authMiddleware, requireRole('admin'));
+// Semua endpoint user mengikuti izin dinamis 'users.manage' (default: Administrator).
+userRoutes.use('*', authMiddleware, async (c, next) => {
+  if (!hasPermission(c, 'users.manage')) return c.json({ error: 'Akses ditolak: izin users.manage tidak diberikan' }, 403);
+  await next();
+});
 
 // GET /api/user — list semua user
 userRoutes.get('/', async (c) => {
