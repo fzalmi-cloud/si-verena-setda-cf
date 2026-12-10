@@ -14,6 +14,7 @@ import DokumenDiunggah from '@/pages/DokumenDiunggah';
 import FileReferensi from '@/pages/FileReferensi';
 import PenyusunanTabs from '@/pages/penyusunan/PenyusunanTabs';
 import { isBiroRole } from '@/lib/roleAccess';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 const BASE_TABS = [
   { value: 'dashboard', label: 'Dashboard', component: Dashboard },
@@ -99,7 +100,9 @@ export default function RenjaMurni() {
 
         {tabs.map(t => (
           <TabsContent key={t.value} value={t.value} className="mt-4">
-            <t.component tahun={tahun} onTahunChange={setTahunAndUrl} />
+            <ErrorBoundary key={`${t.value}-${tahun}`} label={t.label}>
+              <t.component tahun={tahun} onTahunChange={setTahunAndUrl} />
+            </ErrorBoundary>
           </TabsContent>
         ))}
       </Tabs>

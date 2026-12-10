@@ -14,10 +14,13 @@ import { toast } from 'sonner';
 import { SETDA_NAME } from '@/pages/UploadRenja';
 import { format } from 'date-fns';
 
-export default function RiwayatRevisi() {
+export default function RiwayatRevisi({ tahun: tahunProp, onTahunChange }) {
   const { user, access, hasPermission } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
+  const [tahunLokal, setTahunLokal] = useState('2027');
+  const tahun = tahunProp ?? tahunLokal;
+  const setTahun = onTahunChange ?? setTahunLokal;
   const [deleting, setDeleting] = useState(null);
   const [selectedBiro, setSelectedBiro] = useState(getSingleBiroForRole(role, access) || '');
   const readOnly = !hasPermission('documents.delete');
@@ -30,9 +33,9 @@ export default function RiwayatRevisi() {
   const biroList = filterBiroByRole(role, allBiroList, access);
 
   const { data: dokumenResp } = useQuery({
-    queryKey: ['dokumen-riwayat', selectedBiro],
+    queryKey: ['dokumen-riwayat', selectedBiro, tahun],
     queryFn: () => selectedBiro
-      ? api.list("dokumenrenja", { nama_biro: selectedBiro, limit: 100 })
+      ? api.list("dokumenrenja", { nama_biro: selectedBiro, tahun: parseInt(tahun), limit: 100 })
       : { data: [] },
     enabled: !!selectedBiro,
   });

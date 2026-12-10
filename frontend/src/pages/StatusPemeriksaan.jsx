@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { api } from '@/api/client';
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
+import { fmt2, toNumber, round2 } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -34,10 +35,10 @@ function SkorBar({ label, skor, color }) {
     <div className="space-y-1">
       <div className="flex justify-between text-[10px]">
         <span className="text-muted-foreground truncate max-w-[120px]">{label}</span>
-        <span className="font-semibold">{skor}</span>
+        <span className="font-semibold">{fmt2(skor)}</span>
       </div>
       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${skor}%` }} />
+        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${Math.max(0, Math.min(100, toNumber(skor)))}%` }} />
       </div>
     </div>
   );
@@ -81,7 +82,7 @@ export default function StatusPemeriksaan({ tahun: tahunProp, onTahunChange }) {
   const layakKirim = skorList.filter(s => s.status_final === 'layak_kirim' || s.status_final === 'sudah_dikirim').length;
   const perluRevisi = skorList.filter(s => s.status_final === 'perlu_revisi').length;
   const avgSkor = sudahDiperiksa > 0
-    ? Math.round(skorList.reduce((a, b) => a + (b.skor_total || 0), 0) / sudahDiperiksa)
+    ? round2(skorList.reduce((a, b) => a + toNumber(b.skor_total), 0) / sudahDiperiksa)
     : 0;
 
   // Gabungkan biro (dan SETDA) dengan skor-nya
@@ -150,9 +151,9 @@ export default function StatusPemeriksaan({ tahun: tahunProp, onTahunChange }) {
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-medium">Rata-rata Skor Kesiapan Renja {tahun}</span>
-            <span className="text-lg font-bold font-display">{avgSkor} / 100</span>
+            <span className="text-lg font-bold font-display">{fmt2(avgSkor)} / 100</span>
           </div>
-          <Progress value={avgSkor} className="h-2" />
+          <Progress value={toNumber(avgSkor)} className="h-2" />
         </div>
       )}
 
@@ -203,7 +204,7 @@ export default function StatusPemeriksaan({ tahun: tahunProp, onTahunChange }) {
 
                   {skor ? (
                     <div className="w-32 text-right">
-                      <p className={`text-lg font-bold font-display ${levelCfg?.color}`}>{skor.skor_total}</p>
+                      <p className={`text-lg font-bold font-display ${levelCfg?.color}`}>{fmt2(skor.skor_total)}</p>
                       <p className={`text-[10px] ${levelCfg?.color}`}>{levelCfg?.label}</p>
                     </div>
                   ) : (
@@ -216,7 +217,7 @@ export default function StatusPemeriksaan({ tahun: tahunProp, onTahunChange }) {
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${levelCfg?.bar || 'bg-muted-foreground/30'}`}
-                        style={{ width: `${skor?.skor_total || 0}%` }}
+                        style={{ width: `${Math.max(0, Math.min(100, toNumber(skor?.skor_total)))}%` }}
                       />
                     </div>
                   </div>

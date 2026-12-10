@@ -5,11 +5,9 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Save, ChevronLeft, ChevronRight, RefreshCw, CheckCircle2, AlertTriangle,
-  FileText, Eye, EyeOff, Info, Loader2, Send, Star, Bot, History, Download
+  Save, ChevronLeft, RefreshCw, CheckCircle2, AlertTriangle,
+  FileText, Eye, EyeOff, Info, Loader2, Send, Star, Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
@@ -73,7 +71,7 @@ export default function EditorDraft({ draftId: propDraftId, onBack }) {
   }, [activeBabId]);
 
   const saveBab = useMutation({
-    mutationFn: ({ babId, data }) => api.update("draftrenjabab", babid, data),
+    mutationFn: ({ babId, data }) => api.update("draftrenjabab", babId, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['draft-bab', id] }); toast.success('Perubahan disimpan'); },
     onError: (err) => toast.error('Gagal simpan: ' + err.message),
   });
