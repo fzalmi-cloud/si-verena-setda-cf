@@ -1,5 +1,5 @@
 import { useAuth } from '@/lib/AuthContext';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -45,16 +45,36 @@ export default function EditorDraft({ draftId: propDraftId, onBack }) {
     queryFn: () => api.get('draft', id),
     enabled: !!id,
   });
+  // Endpoint BAB: GET /api/draft/:id/bab (bukan daftar draft).
   const { data: babResponse = { data: [] }, refetch: refetchBab } = useQuery({
     queryKey: ['draft-bab', id],
-    queryFn: () => api.list('draft', { draft_id: id, limit: 100 }),
+    queryFn: () => api.list(`draft/${id}/bab`),
     enabled: !!id,
   });
-  const babList = babResponse.data || [];
+  const babList = useMemo(() => {
+    const rows = Array.isArray(babResponse?.data) ? babResponse.data : [];
+    return rows
+      .filter(b => b && typeof b === 'object' && (b.nomor_bab !== undefined || b.judul_bab !== undefined))
+      .map(b => ({
+        ...b,
+        nomor_bab: String(b.nomor_bab ?? ''),
+        judul_bab: String(b.judul_bab ?? ''),
+        isi_bab: typeof b.isi_bab === 'string' ? b.isi_bab : '',
+        status_bab: b.status_bab || 'draft_otomatis',
+        sumber_data: (() => {
+          const s = b.sumber_data;
+          if (Array.isArray(s)) return s;
+          if (typeof s === 'string' && s.trim()) {
+            try { const p = JSON.parse(s); return Array.isArray(p) ? p : [s]; } catch { return [s]; }
+          }
+          return [];
+        })(),
+      }));
+  }, [babResponse]);
 
   const mainBabs = babList.filter(b => !b.nomor_bab.includes('.') || b.nomor_bab.split('.').length === 1 || b.nomor_bab.endsWith('.0'));
   // Hanya tampilkan bab utama (nomor integer) di sidebar
-  const sidebarBabs = babList.filter(b => /^\d+$/.test(b.nomor_bab));
+  const sidebarBabs = useMemo(() => babList.filter(b => /^\d+$/.test(b.nomor_bab)), [babList]);
 
   const activeBab = babList.find(b => b.id === activeBabId) || sidebarBabs[0];
 
@@ -71,8 +91,12 @@ export default function EditorDraft({ draftId: propDraftId, onBack }) {
   }, [activeBabId]);
 
   const saveBab = useMutation({
-    mutationFn: ({ babId, data }) => api.update("draftrenjabab", babId, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['draft-bab', id] }); toast.success('Perubahan disimpan'); },
+    // Endpoint update BAB: PUT /api/draft/bab/:id
+    mutationFn: ({ babId, data }) => api.request(`/api/draft/bab/${babId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['draft-bab', id] }); qc.invalidateQueries({ queryKey: ['draft-detail', id] }); toast.success('Perubahan disimpan'); },
     onError: (err) => toast.error('Gagal simpan: ' + err.message),
   });
 

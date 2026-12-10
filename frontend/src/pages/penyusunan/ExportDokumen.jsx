@@ -21,7 +21,8 @@ export default function ExportDokumen() {
 
   const { data: babListResp } = useQuery({
     queryKey: ['draft-bab-export', selectedDraft?.id],
-    queryFn: () => api.list("draftrenjabab", { limit: 50 }),
+    // Endpoint BAB milik draft terpilih: GET /api/draft/:id/bab
+    queryFn: () => api.list(`draft/${selectedDraft.id}/bab`),
     enabled: !!selectedDraft?.id,
   });
   const babList = Array.isArray(babListResp?.data) ? babListResp.data : [];

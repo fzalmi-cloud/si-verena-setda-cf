@@ -230,7 +230,8 @@ draftRoutes.put('/bab/:id', async (c) => {
   }
 
   sets.push("updated_at = datetime('now')");
-  sets.push("status_bab = 'diedit_manual'");
+  // Hanya tandai "diedit_manual" bila status tidak ditentukan eksplisit (mis. Setujui/Final).
+  if (body.status_bab === undefined) sets.push("status_bab = 'diedit_manual'");
   params.push(id);
 
   await c.env.DB.prepare(
