@@ -91,22 +91,22 @@ export default function BiroStatusCard({ skor, dokumenCount = 0 }) {
       </div>
 
       {/* Skor besar */}
-      <div className="flex items-end gap-2">
-        {total !== null ? (
-          <>
-            <span className={cn('text-4xl font-display font-bold leading-none', SCORE_COLOR(total))}>
-              {fmt2(total)}
-            </span>
-            <span className="text-sm text-muted-foreground mb-1">/100</span>
-          </>
-        ) : (
-          <span className="text-2xl font-display font-bold text-muted-foreground/40">—</span>
-        )}
-        <div className="ml-auto">
-          <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', cfg.badgeCls)}>
-            {cfg.label}
-          </span>
+      <div className="flex items-end justify-between gap-2 flex-wrap">
+        <div className="flex items-end gap-1.5 min-w-0">
+          {total !== null ? (
+            <>
+              <span className={cn('text-3xl font-display font-bold leading-none tabular-nums', SCORE_COLOR(total))}>
+                {fmt2(total)}
+              </span>
+              <span className="text-xs text-muted-foreground mb-0.5">/100</span>
+            </>
+          ) : (
+            <span className="text-2xl font-display font-bold text-muted-foreground/40">—</span>
+          )}
         </div>
+        <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap', cfg.badgeCls)}>
+          {cfg.label}
+        </span>
       </div>
 
       {/* Progress bar skor total */}
@@ -117,23 +117,27 @@ export default function BiroStatusCard({ skor, dokumenCount = 0 }) {
         />
       </div>
 
-      {/* Dimensi mini */}
+      {/* Dimensi mini — tiap baris: label (lebar tetap) · bar (fleksibel) · nilai (lebar tetap) */}
       {skor && (
-        <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
-          {dims.map(({ label, value }) => (
-            <div key={label}>
-              <p className="text-[9px] text-muted-foreground uppercase font-medium leading-none mb-0.5">{label}</p>
-              <div className="flex items-center gap-1">
-                <div className="flex-1 h-1 bg-black/10 rounded-full overflow-hidden">
+        <div className="space-y-1.5">
+          {dims.map(({ label, value }) => {
+            const adaNilai = value !== null && value !== undefined && value !== '';
+            const pct = Math.max(0, Math.min(100, toNumber(value)));
+            return (
+              <div key={label} className="flex items-center gap-2" title={`${label}: ${adaNilai ? fmt2(value) : 'belum ada'}`}>
+                <span className="w-[76px] shrink-0 truncate text-[9px] font-medium uppercase tracking-tight text-muted-foreground leading-none">{label}</span>
+                <div className="h-1 flex-1 min-w-0 rounded-full bg-black/10 overflow-hidden">
                   <div
                     className={cn('h-full rounded-full', cfg.barColor)}
-                    style={{ width: `${toNumber(value)}%` }}
+                    style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="text-[9px] font-semibold text-foreground/70 w-5 text-right">{value === null || value === undefined ? '–' : fmt2(value)}</span>
+                <span className="w-9 shrink-0 text-right text-[9px] font-semibold tabular-nums text-foreground/70 leading-none">
+                  {adaNilai ? fmt2(value) : '–'}
+                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
