@@ -1,19 +1,23 @@
 import TahunSelect from '@/components/TahunSelect';
 import { useAuth } from '@/lib/AuthContext';
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getFileUrl } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
   FileText, CheckCircle2, AlertTriangle, XCircle, Eye, ArrowRight, 
-  ChevronRight, Upload, Clock, Star
+  ChevronRight, Clock, Star, Download, Save, Undo2, MessageSquare
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { fmt2, toNumber } from '@/lib/format';
+import { invalidateDataViews } from '@/lib/dataSync';
 
 const BIRO_LIST = [
   'Biro Pemerintahan dan Otonomi Daerah',
@@ -48,8 +52,15 @@ function statusKelayakan(dokumen, skor) {
 
 export default function KompilasiRenjaBiro() {
   const { user } = useAuth();
+  const qc = useQueryClient();
   const [tahun, setTahun] = useState('2027');
   const [selected, setSelected] = useState([]);
+  // Verifikasi & review temuan
+  const [verifyRow, setVerifyRow] = useState(null);
+  const [reviewId, setReviewId] = useState(null);
+  const [reviewNote, setReviewNote] = useState('');
+  const [reviewOriginal, setReviewOriginal] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
 
   const { data: allDokumenResp } = useQuery({
     queryKey: ['dokumen-renja-kompilasi', tahun],
@@ -96,6 +107,65 @@ export default function KompilasiRenjaBiro() {
   });
 
   const siapCount = rows.filter(r => r.kel.siap).length;
+
+  // ── Verifikasi & review ──────────────────────────────────────────
+  const temuanBiro = verifyRow
+    ? hasilList.filter(h => h.nama_biro === verifyRow.nama)
+    : [];
+
+  const perluDireview = (h) => ['perlu_review_manual', 'perlu_perbaikan', 'tidak_sesuai', 'tidak_ditemukan'].includes(h.status);
+
+  const openVerify = (row) => {
+    setVerifyRow(row);
+    setReviewId(null);
+    setReviewNote('');
+    setReviewOriginal('');
+  };
+
+  const bukaReview = (h) => {
+    setReviewId(h.id);
+    setReviewNote(h.catatan_verifikator || '');
+    setReviewOriginal(h.catatan_verifikator || '');
+  };
+
+  const simpanReview = async () => {
+    const item = temuanBiro.find(h => h.id === reviewId);
+    if (!item) return;
+    setSavingReview(true);
+    try {
+      await api.update('pemeriksaan', item.id, {
+        catatan_verifikator: reviewNote.trim() || null,
+        status_validasi: 'divalidasi',
+        divalidasi_oleh: user?.full_name || user?.email || null,
+      });
+      invalidateDataViews(qc);
+      qc.invalidateQueries({ queryKey: ['hasil-kompilasi'] });
+      toast.success('Catatan review disimpan');
+      setReviewId(null);
+      setReviewNote('');
+      setReviewOriginal('');
+    } catch (err) {
+      toast.error('Gagal menyimpan review: ' + err.message);
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
+  const undoReview = () => setReviewNote(reviewOriginal);
+  const batalkanReview = () => { setReviewId(null); setReviewNote(''); setReviewOriginal(''); };
+
+  const unduhDokumen = async (dok) => {
+    if (!dok?.file_url) return;
+    try {
+      const res = await fetch(getFileUrl(dok.file_url));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const { saveAs } = await import('file-saver');
+      saveAs(blob, dok.nama_file || 'dokumen-renja');
+    } catch (err) {
+      toast.error('Gagal mengunduh dokumen: ' + err.message);
+    }
+  };
 
   const toggleSelect = (nama) => {
     setSelected(prev => prev.includes(nama) ? prev.filter(n => n !== nama) : [...prev, nama]);
@@ -195,8 +265,8 @@ export default function KompilasiRenjaBiro() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       {skor?.skor_total != null ? (
-                        <span className={`font-bold text-base ${skor.skor_total >= 75 ? 'text-emerald-600' : skor.skor_total >= 60 ? 'text-blue-600' : 'text-amber-600'}`}>
-                          {skor.skor_total}
+                        <span className={`font-bold text-base tabular-nums ${toNumber(skor.skor_total) >= 75 ? 'text-emerald-600' : toNumber(skor.skor_total) >= 60 ? 'text-blue-600' : 'text-amber-600'}`}>
+                          {fmt2(skor.skor_total)}
                         </span>
                       ) : '—'}
                     </td>
@@ -215,17 +285,39 @@ export default function KompilasiRenjaBiro() {
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-1">
                         {dok?.file_url && (
-                          <a href={getFileUrl(dok.file_url)} target="_blank" rel="noopener noreferrer">
-                            <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
-                              <Eye className="w-3 h-3" /> Dok
+                          <>
+                            <a href={getFileUrl(dok.file_url)} target="_blank" rel="noopener noreferrer" title="Buka dokumen di browser">
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" >
+                                <Eye className="w-3.5 h-3.5" />
+                              </Button>
+                            </a>
+                            <Button
+                              size="sm" variant="ghost" className="h-7 w-7 p-0"
+                              title="Unduh dokumen"
+                              onClick={() => unduhDokumen(dok)}
+                            >
+                              <Download className="w-3.5 h-3.5" />
                             </Button>
-                          </a>
+                          </>
                         )}
-                        <Link to={`/hasil?biro=${encodeURIComponent(nama)}`}>
-                          <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
-                            <FileText className="w-3 h-3" /> Verif
+                        <Button
+                          size="sm" variant="ghost"
+                          className="h-7 text-xs gap-1"
+                          title="Buka verifikasi dokumen"
+                          onClick={() => openVerify({ nama, dok, skor, kel, catatan })}
+                        >
+                          <FileText className="w-3 h-3" /> Verifikasi
+                        </Button>
+                        {catatan > 0 && (
+                          <Button
+                            size="sm" variant="ghost"
+                            className="h-7 text-xs gap-1 text-amber-700"
+                            title="Item yang perlu direview"
+                            onClick={() => openVerify({ nama, dok, skor, kel, catatan })}
+                          >
+                            <MessageSquare className="w-3 h-3" /> Perlu Direview
                           </Button>
-                        </Link>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -246,6 +338,116 @@ export default function KompilasiRenjaBiro() {
           </Link>
         </div>
       )}
+
+      {/* ── Dialog Verifikasi & Review ─────────────────────────── */}
+      <Dialog open={!!verifyRow} onOpenChange={(open) => { if (!open) { setVerifyRow(null); setReviewId(null); } }}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Verifikasi — {verifyRow?.nama?.replace(/^Biro\s+/i, '')}</DialogTitle>
+          </DialogHeader>
+
+          {verifyRow && (
+            <div className="space-y-4">
+              {/* Ringkasan */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="p-2.5 rounded-lg border border-border text-center">
+                  <p className="text-muted-foreground">Skor</p>
+                  <p className="font-bold text-base tabular-nums">{verifyRow.skor?.skor_total != null ? fmt2(verifyRow.skor.skor_total) : '—'}</p>
+                </div>
+                <div className="p-2.5 rounded-lg border border-border text-center">
+                  <p className="text-muted-foreground">Kelayakan</p>
+                  <p className="font-semibold">{verifyRow.kel?.label || '—'}</p>
+                </div>
+                <div className="p-2.5 rounded-lg border border-border text-center">
+                  <p className="text-muted-foreground">Temuan</p>
+                  <p className="font-semibold">{temuanBiro.length}</p>
+                </div>
+                <div className="p-2.5 rounded-lg border border-border text-center">
+                  <p className="text-muted-foreground">Perlu Review</p>
+                  <p className="font-semibold text-amber-600">{temuanBiro.filter(perluDireview).length}</p>
+                </div>
+              </div>
+
+              {verifyRow.dok?.file_url && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <a href={getFileUrl(verifyRow.dok.file_url)} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="outline" className="gap-1 text-xs"><Eye className="w-3.5 h-3.5" /> Buka Dokumen</Button>
+                  </a>
+                  <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => unduhDokumen(verifyRow.dok)}>
+                    <Download className="w-3.5 h-3.5" /> Unduh
+                  </Button>
+                  <span className="text-xs text-muted-foreground truncate">{verifyRow.dok.nama_file}</span>
+                </div>
+              )}
+
+              {/* Daftar temuan */}
+              {temuanBiro.length === 0 ? (
+                <div className="text-center py-10 text-sm text-muted-foreground border-2 border-dashed border-border rounded-xl">
+                  Belum ada temuan pemeriksaan untuk unit ini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {temuanBiro.map((h) => {
+                    const aktif = reviewId === h.id;
+                    const butuhReview = perluDireview(h);
+                    return (
+                      <div key={h.id} className={`rounded-lg border p-3 ${aktif ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">{h.item_pemeriksaan || h.kategori || 'Temuan'}</p>
+                            {h.catatan_otomatis && <p className="text-xs text-muted-foreground mt-0.5">{h.catatan_otomatis}</p>}
+                            {h.catatan_verifikator && (
+                              <p className="text-xs text-primary mt-1">Catatan verifikator: {h.catatan_verifikator}</p>
+                            )}
+                          </div>
+                          <Badge variant="outline" className="text-[10px] whitespace-nowrap">
+                            {h.status === 'perlu_review_manual' ? 'Perlu Direview' : (h.status || '-')}
+                          </Badge>
+                        </div>
+
+                        <div className="mt-2 flex items-center gap-2">
+                          <Button
+                            size="sm" variant="outline"
+                            className="h-7 text-xs gap-1"
+                            onClick={() => (aktif ? batalkanReview() : bukaReview(h))}
+                          >
+                            <MessageSquare className="w-3 h-3" />
+                            {aktif ? 'Tutup Review' : (butuhReview ? 'Perlu Direview' : 'Beri Catatan')}
+                          </Button>
+                        </div>
+
+                        {/* Kolom review */}
+                        {aktif && (
+                          <div className="mt-2 space-y-2">
+                            <Textarea
+                              value={reviewNote}
+                              onChange={(e) => setReviewNote(e.target.value)}
+                              rows={3}
+                              placeholder="Tulis hasil review / catatan verifikator..."
+                              className="text-xs"
+                            />
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Button size="sm" className="h-7 text-xs gap-1" onClick={simpanReview} disabled={savingReview}>
+                                {savingReview ? null : <Save className="w-3 h-3" />} Simpan
+                              </Button>
+                              <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={undoReview} disabled={savingReview}>
+                                <Undo2 className="w-3 h-3" /> Undo
+                              </Button>
+                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={batalkanReview} disabled={savingReview}>
+                                <XCircle className="w-3 h-3" /> Batalkan
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
