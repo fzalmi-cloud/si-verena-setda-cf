@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Bot, Loader2, CheckCircle2, AlertTriangle, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import { BAB_STRUKTUR, TABEL_PER_BAB, tabelPlaceholder } from '@/lib/permendagriBab';
 
 const BIRO_LIST = [
   'Biro Pemerintahan dan Otonomi Daerah','Biro Kesejahteraan Rakyat','Biro Hukum',
@@ -31,65 +32,21 @@ const buildFallbackBab = (bab, konteks, alasan) => [
   '',
   ...bab.sub.map(sub => `### ${sub.nomor} ${sub.judul}\n[Data belum tersedia di sistem] — perlu dilengkapi verifikator.`),
   '',
+  // Tabel wajib Permendagri tetap disertakan walau AI gagal, agar struktur dokumen benar.
+  ...(TABEL_PER_BAB[bab.nomor] || []).flatMap(t => [tabelPlaceholder(t), '']),
   '### Konteks Data yang Tersedia',
   konteks,
   '',
   '[Perlu review verifikator]',
 ].join('\n');
 
-const BAB_STRUKTUR = [
-  { nomor: '1', judul: 'PENDAHULUAN', sub: [
-    { nomor: '1.1', judul: 'Latar Belakang' },
-    { nomor: '1.2', judul: 'Landasan Hukum' },
-    { nomor: '1.3', judul: 'Maksud dan Tujuan' },
-    { nomor: '1.4', judul: 'Sistematika Penulisan' },
-  ]},
-  { nomor: '2', judul: 'HASIL EVALUASI RENJA SEKRETARIAT DAERAH TAHUN LALU', sub: [
-    { nomor: '2.1', judul: 'Evaluasi Pelaksanaan Renja dan Capaian Renstra' },
-    { nomor: '2.2', judul: 'Analisis Kinerja Pelayanan Sekretariat Daerah' },
-    { nomor: '2.3', judul: 'Isu-Isu Penting Penyelenggaraan Tugas dan Fungsi' },
-    { nomor: '2.4', judul: 'Review terhadap Rancangan Awal RKPD' },
-    { nomor: '2.5', judul: 'Penelaahan Usulan Program dan Kegiatan' },
-  ]},
-  { nomor: '3', judul: 'TUJUAN DAN SASARAN SEKRETARIAT DAERAH', sub: [
-    { nomor: '3.1', judul: 'Telaahan terhadap Kebijakan Nasional dan Daerah' },
-    { nomor: '3.2', judul: 'Tujuan dan Sasaran Renja Sekretariat Daerah' },
-    { nomor: '3.3', judul: 'Program, Kegiatan, dan Subkegiatan' },
-  ]},
-  { nomor: '4', judul: 'RENCANA KERJA DAN PENDANAAN SEKRETARIAT DAERAH', sub: [
-    { nomor: '4.1', judul: 'Rencana Program, Kegiatan, Indikator, Target, Lokasi, dan Pendanaan' },
-    { nomor: '4.2', judul: 'Rekapitulasi Berdasarkan Biro' },
-    { nomor: '4.3', judul: 'Rekapitulasi Dukungan terhadap Prioritas Pembangunan' },
-    { nomor: '4.4', judul: 'Prakiraan Maju Tahun Berikutnya' },
-  ]},
-  { nomor: '5', judul: 'PENUTUP', sub: [
-    { nomor: '5.1', judul: 'Catatan Penting' },
-    { nomor: '5.2', judul: 'Kaidah Pelaksanaan' },
-    { nomor: '5.3', judul: 'Rencana Tindak Lanjut' },
-  ]},
-];
-
-// Instruksi tabel wajib Permendagri 86/2017 per BAB (format baris-pipa agar
-// tersimpan sebagai tabel di konten draft dan dirender di DOCX/PDF).
-const TABEL_PER_BAB = {
-  '2': `WAJIB sertakan tabel-tabel berikut (tulis judul tabel satu baris, lalu baris header dan isi dipisahkan tanda | ; minimal 3 kolom; gunakan tanda — bila data tidak tersedia):
-- Tabel 2.1 — Rekapitulasi Evaluasi Hasil Pelaksanaan Renja Setda dan Pencapaian Renstra s.d. Tahun 2026
-  Kolom: Kode | Urusan/Bidang Urusan/Program/Kegiatan | Indikator Kinerja Program/Kegiatan | Target Renstra | Realisasi Renja s.d. Tahun Lalu | Tingkat Realisasi (%) | Realisasi Capaian s.d. Tahun 2026 | Target Kinerja dan Anggaran Renja Tahun Berjalan | Realisasi Kinerja dan Anggaran s.d. Triwulan II | Tingkat Capaian | Unit Kerja Penanggung Jawab
-- Tabel 2.2 — Pencapaian Kinerja Pelayanan Sekretariat Daerah
-  Kolom: Indikator | SPM/Standar Nasional | IKK | Target Renstra | Realisasi | Capaian (%) | Proyeksi | Catatan Analisis
-- Tabel 2.3 — Review terhadap Rancangan Awal RKPD
-  Kolom: Rancangan Awal RKPD — Program/Kegiatan | Lokasi | Target Capaian Kinerja | Pagu Indikatif | Hasil Analisis Kebutuhan — Program/Kegiatan | Lokasi | Target Capaian Kinerja | Kebutuhan Dana | Catatan Penting
-- Tabel 2.4 — Usulan Program dan Kegiatan dari Para Pemangku Kepentingan
-  Kolom: No | Program/Kegiatan | Lokasi | Indikator Kinerja | Besaran/Volume | Catatan`,
-  '4': `WAJIB sertakan tabel berikut:
-- Tabel 4.1 — Rekapitulasi Rencana Program, Kegiatan, Subkegiatan, Indikator, Target, Lokasi dan Pendanaan (matriks Renja)
-  Kolom: Kode | Urusan/Bidang Urusan/Program/Kegiatan/Subkegiatan | Indikator Kinerja | Target | Satuan | Pagu (Rp) | Sumber Dana | Lokasi | Unit Kerja Penanggung Jawab`,
-};
-
 function buildPromptForBab(nomor, judul, konteks) {
   const sysPrompt = `Kamu adalah asisten penyusun dokumen perencanaan perangkat daerah. Tugasmu menyusun Draft Renja Sekretariat Daerah Provinsi Sumatera Barat berdasarkan data resmi yang tersimpan dalam sistem. Gunakan Permendagri Nomor 86 Tahun 2017, Surat Edaran Gubernur tentang Penyusunan Rancangan Awal Renja Tahun 2027, Renstra Setda 2025–2029, kertas kerja penyusunan Renja, hasil verifikasi internal, dan Renja terakhir dari 9 biro serta draft renja setda (jika ada) sebagai sumber. Jangan membuat data baru yang tidak ada dalam sistem. Jika data tidak tersedia, beri penanda [Data belum tersedia di sistem]. Jika informasi perlu keputusan verifikator, beri penanda [Perlu review verifikator]. Susun dokumen dengan bahasa formal pemerintahan, sistematis, dan sesuai format Renja Perangkat Daerah.`;
 
-  const tabelWajib = TABEL_PER_BAB[nomor] ? `\n\nTABEL WAJIB (Permendagri 86/2017):\n${TABEL_PER_BAB[nomor]}` : '';
+  const tabelList = TABEL_PER_BAB[nomor] || [];
+  const tabelWajib = tabelList.length
+    ? `\n\nTABEL WAJIB (Permendagri 86/2017):\n${tabelList.map(t => `- ${t.kode} — ${t.judul}\n  Kolom: ${t.kolom.join(' | ')}`).join('\n')}`
+    : '';
 
   return `${sysPrompt}
 
