@@ -14,7 +14,7 @@ const statusIcons = {
   tidak_berlaku: Minus,
 };
 
-export default function ChecklistSection({ kategori, label, items, results, onStatusChange, onNoteChange, readOnly }) {
+export default function ChecklistSection({ kategori, label, items, results, onStatusChange, onNoteChange, readOnly, onItemClick }) {
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden">
       <div className="px-5 py-3.5 bg-muted/30 border-b border-border">
@@ -42,7 +42,15 @@ export default function ChecklistSection({ kategori, label, items, results, onSt
           const note = result?.catatan_verifikator || '';
 
           return (
-            <div key={item.id} className="px-5 py-3 hover:bg-muted/10 transition-colors">
+            <div
+              key={item.id}
+              className={`px-5 py-3 transition-colors ${onItemClick ? 'cursor-pointer hover:bg-primary/5' : 'hover:bg-muted/10'}`}
+              onClick={onItemClick ? () => onItemClick(item, result) : undefined}
+              role={onItemClick ? 'button' : undefined}
+              tabIndex={onItemClick ? 0 : undefined}
+              onKeyDown={onItemClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onItemClick(item, result); } } : undefined}
+              title={onItemClick ? 'Klik untuk mengubah status & catatan' : undefined}
+            >
               <div className="flex items-start gap-3">
                 <Icon className={cn("w-4 h-4 mt-0.5 flex-shrink-0",
                   status === 'sesuai' && 'text-emerald-600',

@@ -64,7 +64,12 @@ app.get('/api/files/*', async (c) => {
     }
     const headers = new Headers();
     headers.set('Content-Type', object.httpMetadata?.contentType || 'application/octet-stream');
-    headers.set('Content-Disposition', object.httpMetadata?.contentDisposition || 'inline');
+    // ?inline=1 memaksa tampil di browser (untuk pratinjau), bukan diunduh.
+    const forceInline = c.req.query('inline') === '1';
+    const disposition = forceInline
+      ? `inline; filename="${key.split('/').pop() || 'dokumen'}"`
+      : (object.httpMetadata?.contentDisposition || 'inline');
+    headers.set('Content-Disposition', disposition);
     headers.set('Cache-Control', 'public, max-age=31536000');
     return new Response(object.body, { headers });
   } catch (error: any) {

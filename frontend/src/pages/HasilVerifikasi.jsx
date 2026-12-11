@@ -19,15 +19,30 @@ import { SETDA_NAME } from '@/pages/UploadRenja';
 import LaporanPDFGenerator from '@/components/laporan/LaporanPDFGenerator';
 import { exportVerifikasiExcel } from '@/components/laporan/ExportExcel';
 import { exportVerifikasiWord } from '@/components/laporan/ExportWord';
+import { useQueryClient } from '@tanstack/react-query';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { invalidateDataViews } from '@/lib/dataSync';
+import { toast } from 'sonner';
 
 export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
-  const { user, access } = useAuth();
+  const { user, access, hasPermission } = useAuth();
   const role = user?.role;
+  const qc = useQueryClient();
   const urlParams = new URLSearchParams(window.location.search);
   const [selectedBiro, setSelectedBiro] = useState(urlParams.get('biro') || getSingleBiroForRole(role, access) || '');
   const [tahunLokal, setTahunLokal] = useState('2027');
   const tahun = tahunProp ?? tahunLokal;
   const setTahun = onTahunChange ?? setTahunLokal;
+
+  // ── Edit temuan / kelengkapan dokumen pendukung (khusus verifikator) ──
+  const bolehEdit = hasPermission('verification.manage');
+  const [tabAktif, setTabAktif] = useState('detail');
+  const [filterReview, setFilterReview] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [editStatus, setEditStatus] = useState('perlu_review_manual');
+  const [editNote, setEditNote] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const { data: allBiroResp } = useQuery({
     queryKey: ['biro-list'],
@@ -93,6 +108,52 @@ export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
     return summary;
   };
   const summary = getStatusSummary();
+
+  // Buka editor untuk satu item checklist (kelengkapan dokumen pendukung).
+  const bukaEdit = (kategori, item) => {
+    const res = latestResults.find(r => r.item_pemeriksaan === item.item && r.kategori === kategori);
+    setEditItem({ kategori, item, resultId: res?.id || null });
+    setEditStatus(res?.status || 'perlu_review_manual');
+    setEditNote(res?.catatan_verifikator || '');
+  };
+
+  const simpanEdit = async () => {
+    if (!editItem) return;
+    setSavingEdit(true);
+    try {
+      const payload = {
+        nama_biro: selectedBiro,
+        periode_tahun: parseInt(tahun),
+        kategori: editItem.kategori,
+        item_pemeriksaan: editItem.item.item,
+        status: editStatus,
+        catatan_verifikator: editNote.trim() || null,
+        status_validasi: 'divalidasi',
+        divalidasi_oleh: user?.full_name || user?.email || null,
+      };
+      if (editItem.resultId) await api.update('pemeriksaan', editItem.resultId, payload);
+      else await api.create('pemeriksaan', payload);
+
+      invalidateDataViews(qc);
+      qc.invalidateQueries({ queryKey: ['hasil-read'] });
+      qc.invalidateQueries({ queryKey: ['hasil-all'] });
+      qc.invalidateQueries({ queryKey: ['skor-read'] });
+      toast.success('Kelengkapan dokumen pendukung diperbarui');
+      setEditItem(null);
+    } catch (err) {
+      toast.error('Gagal menyimpan: ' + err.message);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const itemPerluReview = (kategori, item) =>
+    latestResults.find(r => r.kategori === kategori && r.item_pemeriksaan === item.item)?.status === 'perlu_review_manual';
+
+  const jumlahPerluReview = Object.entries(CHECKLIST_ITEMS).reduce(
+    (n, [kategori, items]) => n + items.filter(it => itemPerluReview(kategori, it)).length,
+    0,
+  );
 
   return (
     <div className="space-y-6">
@@ -184,7 +245,14 @@ export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
                     <p className="text-emerald-600">✓ Sesuai: {summary.sesuai}</p>
                     <p className="text-amber-600">⚠ Perbaikan: {summary.perlu_perbaikan}</p>
                     <p className="text-red-600">✗ Tidak ada: {summary.tidak_ditemukan}</p>
-                    <p className="text-blue-600">◎ Review: {summary.perlu_review_manual}</p>
+                    <button
+                      type="button"
+                      onClick={() => { setTabAktif('detail'); setFilterReview(true); }}
+                      className={`text-left hover:underline ${jumlahPerluReview > 0 ? 'text-blue-600 font-semibold' : 'text-blue-600'}`}
+                      title="Tampilkan item Perlu Review Manual"
+                    >
+                      ◎ Perlu Review Manual: {summary.perlu_review_manual} {jumlahPerluReview > 0 ? '›' : ''}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -192,7 +260,7 @@ export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
           </div>
 
           {/* Tabs: Detail & Perbandingan */}
-          <Tabs defaultValue="detail">
+          <Tabs value={tabAktif} onValueChange={setTabAktif}>
             <TabsList className="bg-muted/50 rounded-xl p-1">
               <TabsTrigger value="detail" className="text-xs px-4 py-1.5 data-[state=active]:bg-card">
                 Detail Temuan
@@ -203,18 +271,45 @@ export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
             </TabsList>
 
             <TabsContent value="detail" className="mt-4 space-y-4">
-              {Object.entries(CHECKLIST_ITEMS).map(([key, items]) => (
-                <ChecklistSection
-                  key={key}
-                  kategori={key}
-                  label={KATEGORI_LABELS[key]}
-                  items={items}
-                  results={latestResults}
-                  readOnly={true}
-                  onStatusChange={() => {}}
-                  onNoteChange={() => {}}
-                />
-              ))}
+              <div className="flex items-center justify-between flex-wrap gap-2 bg-card border border-border rounded-xl px-4 py-2.5">
+                <p className="text-xs text-muted-foreground">
+                  {bolehEdit
+                    ? 'Klik item mana pun untuk mengubah status dan catatan kelengkapan dokumen pendukung.'
+                    : 'Hanya verifikator yang dapat mengubah status temuan.'}
+                </p>
+                <Button
+                  size="sm"
+                  variant={filterReview ? 'default' : 'outline'}
+                  className="h-7 text-xs"
+                  onClick={() => setFilterReview(v => !v)}
+                >
+                  {filterReview ? 'Tampilkan Semua Item' : `Hanya Perlu Review (${jumlahPerluReview})`}
+                </Button>
+              </div>
+
+              {Object.entries(CHECKLIST_ITEMS).map(([key, items]) => {
+                const tampil = filterReview ? items.filter(it => itemPerluReview(key, it)) : items;
+                if (tampil.length === 0) return null;
+                return (
+                  <ChecklistSection
+                    key={key}
+                    kategori={key}
+                    label={KATEGORI_LABELS[key]}
+                    items={tampil}
+                    results={latestResults}
+                    readOnly={true}
+                    onStatusChange={() => {}}
+                    onNoteChange={() => {}}
+                    onItemClick={bolehEdit ? (item) => bukaEdit(key, item) : undefined}
+                  />
+                );
+              })}
+
+              {filterReview && jumlahPerluReview === 0 && (
+                <div className="text-center py-10 text-sm text-muted-foreground border-2 border-dashed border-border rounded-xl">
+                  Tidak ada item yang perlu direview. Semua sudah diberi keputusan.
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="perbandingan" className="mt-4">
@@ -237,6 +332,58 @@ export default function HasilVerifikasi({ tahun: tahunProp, onTahunChange }) {
           <p className="text-sm">Belum ada hasil pemeriksaan untuk unit ini</p>
         </div>
       )}
+
+      {/* Dialog edit kelengkapan dokumen pendukung */}
+      <Dialog open={!!editItem} onOpenChange={(open) => { if (!open && !savingEdit) setEditItem(null); }}>
+        <DialogContent className="max-w-lg" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="text-base">Kelengkapan Dokumen Pendukung</DialogTitle>
+          </DialogHeader>
+
+          {editItem && (
+            <div className="space-y-4">
+              <div className="bg-muted/40 rounded-lg p-3">
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{KATEGORI_LABELS[editItem.kategori] || editItem.kategori}</p>
+                <p className="text-sm font-medium mt-0.5">{editItem.item.item}</p>
+                {editItem.item.catatan_auto && (
+                  <p className="text-xs text-muted-foreground mt-1 italic">{editItem.item.catatan_auto}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Status Kelengkapan</label>
+                <Select value={editStatus} onValueChange={setEditStatus}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sesuai">Sesuai / Lengkap</SelectItem>
+                    <SelectItem value="perlu_perbaikan">Perlu Perbaikan</SelectItem>
+                    <SelectItem value="tidak_ditemukan">Tidak Ditemukan</SelectItem>
+                    <SelectItem value="perlu_review_manual">Perlu Review Manual</SelectItem>
+                    <SelectItem value="tidak_berlaku">Tidak Berlaku</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Catatan / Dokumen Pendukung</label>
+                <Textarea
+                  value={editNote}
+                  onChange={e => setEditNote(e.target.value)}
+                  rows={3}
+                  placeholder="Contoh: Dokumen pendukung sudah dilampirkan (SE Gubernur No. ...)"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditItem(null)} disabled={savingEdit}>Batalkan</Button>
+            <Button onClick={simpanEdit} disabled={savingEdit}>
+              {savingEdit ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

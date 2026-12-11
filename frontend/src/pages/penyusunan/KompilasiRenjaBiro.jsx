@@ -18,6 +18,7 @@ import { id as idLocale } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { fmt2, toNumber } from '@/lib/format';
 import { invalidateDataViews } from '@/lib/dataSync';
+import FilePreviewDialog from '@/components/preview/FilePreviewDialog';
 
 const BIRO_LIST = [
   'Biro Pemerintahan dan Otonomi Daerah',
@@ -61,6 +62,7 @@ export default function KompilasiRenjaBiro() {
   const [reviewNote, setReviewNote] = useState('');
   const [reviewOriginal, setReviewOriginal] = useState('');
   const [savingReview, setSavingReview] = useState(false);
+  const [preview, setPreview] = useState(null);
 
   const { data: allDokumenResp } = useQuery({
     queryKey: ['dokumen-renja-kompilasi', tahun],
@@ -286,11 +288,13 @@ export default function KompilasiRenjaBiro() {
                       <div className="flex items-center justify-center gap-1">
                         {dok?.file_url && (
                           <>
-                            <a href={getFileUrl(dok.file_url)} target="_blank" rel="noopener noreferrer" title="Buka dokumen di browser">
-                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" >
-                                <Eye className="w-3.5 h-3.5" />
-                              </Button>
-                            </a>
+                            <Button
+                              size="sm" variant="ghost" className="h-7 w-7 p-0"
+                              title="Pratinjau dokumen (tanpa pindah halaman)"
+                              onClick={() => setPreview(dok)}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
                             <Button
                               size="sm" variant="ghost" className="h-7 w-7 p-0"
                               title="Unduh dokumen"
@@ -339,7 +343,7 @@ export default function KompilasiRenjaBiro() {
         </div>
       )}
 
-      {/* ── Dialog Verifikasi & Review ─────────────────────────── */}
+              {/* Dialog Verifikasi & Review ─────────────────────────── */}
       <Dialog open={!!verifyRow} onOpenChange={(open) => { if (!open) { setVerifyRow(null); setReviewId(null); } }}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto" aria-describedby={undefined}>
           <DialogHeader>
@@ -448,6 +452,14 @@ export default function KompilasiRenjaBiro() {
           )}
         </DialogContent>
       </Dialog>
+
+      <FilePreviewDialog
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        fileUrl={preview?.file_url}
+        namaFile={preview?.nama_file}
+        onDownload={preview ? () => unduhDokumen(preview) : undefined}
+      />
     </div>
   );
 }

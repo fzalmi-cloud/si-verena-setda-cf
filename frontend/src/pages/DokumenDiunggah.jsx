@@ -3,17 +3,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { invalidateDataViews } from '@/lib/dataSync';
 import { api } from '@/api/client';
-import { getFileUrl } from "@/lib/utils";
 import { filterBiroByRole, isRestrictedRole } from '@/lib/roleAccess';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { FileText, Trash2, Loader2, ExternalLink, Search } from 'lucide-react';
+import { FileText, Trash2, Loader2, Search, Eye } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { SETDA_NAME } from '@/pages/UploadRenja';
+import FilePreviewDialog from '@/components/preview/FilePreviewDialog';
 
 const JENIS_LABELS = {
   narasi_renja: 'Narasi Renja',
@@ -59,6 +59,7 @@ export default function DokumenDiunggah() {
   const [filterStatus, setFilterStatus] = useState('semua');
   const [filterTahun, setFilterTahun] = useState('semua');
   const [search, setSearch] = useState('');
+  const [preview, setPreview] = useState(null);
 
   const { data: dokumenResponse, isLoading } = useQuery({
     queryKey: ['dokumen-renja-all'],
@@ -349,11 +350,13 @@ export default function DokumenDiunggah() {
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {d.file_url && (
-                            <a href={getFileUrl(d.file_url)} target="_blank" rel="noopener noreferrer">
-                              <Button variant="ghost" size="icon" className="h-7 w-7">
-                                <ExternalLink className="w-3 h-3" />
-                              </Button>
-                            </a>
+                            <Button
+                              variant="ghost" size="icon" className="h-7 w-7"
+                              title="Pratinjau dokumen"
+                              onClick={() => setPreview(d)}
+                            >
+                              <Eye className="w-3 h-3" />
+                            </Button>
                           )}
                           {canDeleteDocs && (
                             <Button
@@ -444,6 +447,13 @@ export default function DokumenDiunggah() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <FilePreviewDialog
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        fileUrl={preview?.file_url}
+        namaFile={preview?.nama_file}
+      />
     </div>
   );
 }
