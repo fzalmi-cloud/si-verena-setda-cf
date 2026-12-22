@@ -16,6 +16,8 @@ import { periodeRoutes } from './routes/periode';
 import { catatanBappedaRoutes } from './routes/catatanBappeda';
 import { perubahanRoutes } from './routes/perubahan';
 import { accessRoutes } from './routes/access';
+import { usageRoutes } from './routes/usage';
+import { usageCounterMiddleware } from './middleware/usage';
 import { getFromR2 } from './storage/r2';
 
 export type Bindings = {
@@ -80,6 +82,8 @@ app.get('/api/files/*', async (c) => {
 // Protected routes — WAJIB auth + otorisasi mutasi berbasis role
 app.use('/api/*', authMiddleware);
 app.use('/api/*', apiAuthorizationMiddleware);
+// Penghitung request API per hari (non-blocking)
+app.use('/api/*', usageCounterMiddleware);
 app.route('/api/dokumen', dokumenRoutes);
 app.route('/api/dokumenrenja', dokumenRoutes);     // alias frontend
 app.route('/api/pemeriksaan', pemeriksaanRoutes);
@@ -98,6 +102,7 @@ app.route('/api/periode', periodeRoutes);
 app.route('/api/catatan-bappeda', catatanBappedaRoutes);
 app.route('/api/perubahan', perubahanRoutes);
 app.route('/api/access', accessRoutes);
+app.route('/api/usage', usageRoutes);
 
 // User management — mengikuti izin dinamis users.manage (default: Administrator)
 app.route('/api/user', userRoutes);

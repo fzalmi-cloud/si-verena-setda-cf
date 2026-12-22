@@ -30,6 +30,7 @@ import CatatanVerifikasiBappeda from '@/pages/FileReferensi';
 import FileReferensi from '@/pages/FileReferensi';
 import DokumenDiunggah from '@/pages/DokumenDiunggah';
 import KelolaHakAkses from '@/pages/KelolaHakAkses';
+import MonitoringPenggunaan from '@/pages/MonitoringPenggunaan';
 import DashboardPenyusunan from '@/pages/penyusunan/DashboardPenyusunan';
 import KompilasiRenjaBiro from '@/pages/penyusunan/KompilasiRenjaBiro';
 import ValidasiDataSumber from '@/pages/penyusunan/ValidasiDataSumber';
@@ -64,6 +65,7 @@ function App() {
                 <Route path="/perubahan" element={<RenjaPerubahan />} />
                 <Route path="/pengguna" element={<RoleGuard permission="users.manage"><KelolaPengguna /></RoleGuard>} />
                 <Route path="/hak-akses" element={<RoleGuard permission="access.manage"><KelolaHakAkses /></RoleGuard>} />
+                <Route path="/monitoring" element={<RoleGuard permission="audit.view"><MonitoringPenggunaan /></RoleGuard>} />
                 <Route path="/upload-renja" element={<RoleGuard permission="documents.upload"><UploadRenja /></RoleGuard>} />
                 <Route path="/upload-revisi" element={<RoleGuard permission="documents.upload"><UploadRevisi /></RoleGuard>} />
                 <Route path="/catatan-bappeda" element={<RoleGuard permission="references.manage"><CatatanVerifikasiBappeda /></RoleGuard>} />

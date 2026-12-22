@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Users, BookOpen, ChevronLeft, ChevronRight, LogOut, Eye, X,
-  CalendarRange, UserCircle, GitBranch, BookMarked, ShieldCheck
+  CalendarRange, UserCircle, GitBranch, BookMarked, ShieldCheck, Activity
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -21,6 +21,7 @@ const navItems = [
   { label: 'Periode Renja', icon: CalendarRange, path: '/periode', permission: 'period.manage' },
   { label: 'Kelola Pengguna', icon: Users, path: '/pengguna', permission: 'users.manage' },
   { label: 'Kelola Hak Akses', icon: ShieldCheck, path: '/hak-akses', permission: 'access.manage' },
+  { label: 'Monitoring Penggunaan', icon: Activity, path: '/monitoring', permission: 'audit.view' },
 ];
 
 const PREVIEW_ROLES = [

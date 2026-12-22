@@ -77,6 +77,14 @@ jobs:
             fi
           done
 
+      - name: Ensure usage monitor table (D1 remote)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: d1 execute si-verena-db --remote --file=./src/db/ensure_usage_monitor.sql
+
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
