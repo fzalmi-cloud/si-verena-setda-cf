@@ -54,7 +54,7 @@ const STATUS_CONFIG = {
 };
 
 export default function UploadRenja({ tahun: tahunProp, onTahunChange }) {
-  const { user, access } = useAuth();
+  const { user, access, hasPermission } = useAuth();
   const role = user?.role;
   const queryClient = useQueryClient();
   const { upload, uploading: isUploading } = useUpload();
@@ -229,12 +229,14 @@ export default function UploadRenja({ tahun: tahunProp, onTahunChange }) {
     setUploadedFile(null);
     setCatatan('');
 
-    const runAI = JENIS_OPTIONS.find(j => j.value === jenisDokumen)?.runAI;
+    // Pemeriksaan AI otomatis HANYA untuk pemegang izin verification.run (verifikator/admin).
+    // Biro cukup mengunggah; pemeriksaan dijalankan verifikator agar kuota AI terkendali.
+    const runAI = !!JENIS_OPTIONS.find(j => j.value === jenisDokumen)?.runAI && hasPermission('verification.run');
     if (runAI) {
       toast.success('Dokumen berhasil diunggah! Memulai pemeriksaan AI...');
       await handleAutoVerifikasi(created);
     } else {
-      toast.success('Dokumen berhasil disimpan.');
+      toast.success('Dokumen berhasil disimpan. Menunggu verifikasi oleh verifikator.');
     }
   };
 
@@ -243,7 +245,7 @@ export default function UploadRenja({ tahun: tahunProp, onTahunChange }) {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
   const isBusy = !!aiProgress || isUploading;
-  const runAI = !!JENIS_OPTIONS.find(j => j.value === jenisDokumen)?.runAI;
+  const runAI = !!JENIS_OPTIONS.find(j => j.value === jenisDokumen)?.runAI && hasPermission('verification.run');
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">

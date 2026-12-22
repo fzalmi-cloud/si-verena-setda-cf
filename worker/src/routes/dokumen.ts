@@ -145,11 +145,40 @@ dokumenRoutes.post('/', async (c) => {
     // Riwayat revisi otomatis
     await logRiwayatRevisi(c, body, crypto.randomUUID());
 
+    // Batas versi: simpan hanya N versi terbaru per seri (biro + tahun + jenis) agar R2 tidak menumpuk.
+    await pruneOldVersions(c, body.nama_biro, body.periode_tahun, body.jenis_dokumen);
+
     return c.json({ id, ...body }, 201);
   } catch (error: any) {
     return c.json({ error: 'Gagal membuat dokumen', detail: error.message }, 500);
   }
 });
+
+// Batas jumlah versi yang disimpan per seri dokumen (biro + tahun + jenis).
+const MAX_VERSIONS_PER_DOC = 3;
+
+async function pruneOldVersions(c: any, namaBiro?: string | null, tahun?: any, jenis?: string | null) {
+  try {
+    if (!namaBiro || !tahun || !jenis) return;
+    const { results } = await c.env.DB.prepare(
+      `SELECT id, file_key, versi FROM dokumen_renja
+       WHERE nama_biro = ? AND periode_tahun = ? AND jenis_dokumen = ?
+       ORDER BY versi DESC, created_at DESC`
+    ).bind(namaBiro, Number(tahun), jenis).all();
+
+    const rows = (results || []) as any[];
+    if (rows.length <= MAX_VERSIONS_PER_DOC) return;
+
+    for (const row of rows.slice(MAX_VERSIONS_PER_DOC)) {
+      await c.env.DB.prepare('DELETE FROM hasil_pemeriksaan WHERE dokumen_renja_id = ?').bind(row.id).run();
+      await c.env.DB.prepare('UPDATE dokumen_renja SET parent_document_id = NULL WHERE parent_document_id = ?').bind(row.id).run();
+      await c.env.DB.prepare('DELETE FROM dokumen_renja WHERE id = ?').bind(row.id).run();
+      if (row.file_key && c.env.R2) {
+        try { await c.env.R2.delete(row.file_key); } catch { /* file sudah tidak ada */ }
+      }
+    }
+  } catch { /* pembersihan versi tidak boleh menggagalkan upload */ }
+}
 
 // POST /api/dokumen/bulk — buat banyak dokumen sekaligus (batch upload)
 dokumenRoutes.post('/bulk', async (c) => {

@@ -266,7 +266,9 @@ function requiredPermission(path: string, method: string): string | null {
   if (path.startsWith('/api/dokumen') || path.startsWith('/api/revisi') || path.startsWith('/api/riwayatrevisi')) return deleting ? 'documents.delete' : 'documents.upload';
   if (path.startsWith('/api/perubahan/versions')) return deleting ? 'documents.delete' : 'documents.upload';
   if (path.startsWith('/api/perubahan/submissions')) return 'documents.upload';
-  if (path.startsWith('/api/skor') || path.startsWith('/api/skordokumen') || path.startsWith('/api/llm')) return deleting ? 'documents.delete' : 'documents.upload';
+  if (path.startsWith('/api/skor') || path.startsWith('/api/skordokumen')) return deleting ? 'documents.delete' : 'documents.upload';
+  // Pemeriksaan AI hanya boleh dipicu pemegang izin verification.run (bukan sekadar pengunggah).
+  if (path.startsWith('/api/llm')) return 'verification.run';
   if (path.startsWith('/api/pemeriksaan')) return 'documents.upload'; // hasil otomatis setelah upload biro
   return 'documents.upload';
 }
