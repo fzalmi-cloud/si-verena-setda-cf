@@ -176,8 +176,9 @@ export default function EditorDraft({ draftId: propDraftId, onBack }) {
         return blocks;
       };
       const cell = (t, bold = false) => new TableCell({
-        width: { size: 100 / 6, type: WidthType.PERCENTAGE },
-        children: [new Paragraph({ children: [new TextRun({ text: t, bold, size: 16 })] })],
+        // Lebar persen harus bilangan bulat agar valid OOXML di semua versi Word.
+        width: { size: 16, type: WidthType.PERCENTAGE },
+        children: [new Paragraph({ children: [new TextRun({ text: String(t ?? ''), bold, size: 16 })] })],
       });
       for (const bab of sidebarBabs) {
         children.push(new Paragraph({ text: `BAB ${bab.nomor_bab}. ${bab.judul_bab}`, heading: HeadingLevel.HEADING_1 }));

@@ -58,6 +58,17 @@ function buildLogoParagraphXml(rId, cx, cy) {
 }
 
 const ROMAN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V' };
+
+/**
+ * XMLSerializer di browser TIDAK menambahkan deklarasi <?xml ...?>.
+ * Word menolak document.xml/rels tanpa deklarasi (dianggap file rusak).
+ * Pastikan deklarasi selalu ada di awal.
+ */
+function withXmlDeclaration(xml) {
+  const s = String(xml || '');
+  if (/^\s*<\?xml/i.test(s)) return s;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${s}`;
+}
 const BAB_TITLES = {
   '1': 'PENDAHULUAN',
   '2': 'EVALUASI PELAKSANAAN RENJA PERANGKAT DAERAH',
@@ -284,6 +295,20 @@ export async function buildDocxFromTemplate(zip, sections, opts = {}) {
     try {
       // tambah file media ke zip
       zip.file('word/media/logoEmblem.png', logoBytes);
+      // Pastikan [Content_Types].xml mendeklarasikan png — tanpa ini Word menganggap
+      // paket DOCX rusak karena ada part gambar tanpa content type.
+      try {
+        const ctEntry = zip.file('[Content_Types].xml');
+        if (ctEntry) {
+          let ctXml = await ctEntry.async('string');
+          if (!/Extension="png"/i.test(ctXml)) {
+            ctXml = ctXml.replace(/(<Types[^>]*>)/i, '$1<Default Extension="png" ContentType="image/png"/>');
+            zip.file('[Content_Types].xml', withXmlDeclaration(ctXml));
+          }
+        }
+      } catch (e) {
+        console.warn('[templateDocx] gagal menambah content type png:', e?.message || e);
+      }
       // tambah relationship
       const relsEntry = zip.file('word/_rels/document.xml.rels');
       if (relsEntry) {
@@ -296,7 +321,7 @@ export async function buildDocxFromTemplate(zip, sections, opts = {}) {
           rel.setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');
           rel.setAttribute('Target', 'media/logoEmblem.png');
           relsRoot.appendChild(rel);
-          zip.file('word/_rels/document.xml.rels', new XMLSerializer().serializeToString(relsDoc));
+          zip.file('word/_rels/document.xml.rels', withXmlDeclaration(new XMLSerializer().serializeToString(relsDoc)));
         }
       }
       // buat paragraf gambar (emblem 2.5cm, aspek 226:242)
@@ -315,5 +340,5 @@ export async function buildDocxFromTemplate(zip, sections, opts = {}) {
     }
   }
 
-  return new XMLSerializer().serializeToString(doc);
+  return withXmlDeclaration(new XMLSerializer().serializeToString(doc));
 }
