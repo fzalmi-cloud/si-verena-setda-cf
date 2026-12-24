@@ -64,7 +64,6 @@ export default function RenjaMurni() {
     const biroTabs = [
       BASE_TABS.find(t => t.value === 'dashboard'),
       { value: 'portal-biro', label: 'Portal Biro', component: PortalBiro },
-      BASE_TABS.find(t => t.value === 'pemeriksaan'),
       BASE_TABS.find(t => t.value === 'hasil-verifikasi'),
       BASE_TABS.find(t => t.value === 'riwayat-revisi'),
     ].filter(Boolean);

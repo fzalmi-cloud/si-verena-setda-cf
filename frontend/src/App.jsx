@@ -15,6 +15,7 @@ import Dashboard from '@/pages/Dashboard';
 import AppLayout from '@/components/layout/AppLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleGuard from '@/components/RoleGuard';
+import { STAFF_ROLES } from '@/lib/roleAccess';
 import Pemeriksaan from '@/pages/StatusPemeriksaan';
 import HasilVerifikasi from '@/pages/HasilVerifikasi';
 import RiwayatRevisi from '@/pages/RiwayatRevisi';
@@ -55,8 +56,8 @@ function App() {
               <Route element={<AppLayout />}>
                 <Route path="/" element={<Navigate to="/renja" replace />} />
                 <Route path="/renja" element={<RenjaMurni />} />
-                <Route path="/pemeriksaan" element={<Pemeriksaan />} />
-                <Route path="/status-pemeriksaan" element={<Pemeriksaan />} />
+                <Route path="/pemeriksaan" element={<RoleGuard roles={STAFF_ROLES}><Pemeriksaan /></RoleGuard>} />
+                <Route path="/status-pemeriksaan" element={<RoleGuard roles={STAFF_ROLES}><Pemeriksaan /></RoleGuard>} />
                 <Route path="/hasil" element={<HasilVerifikasi />} />
                 <Route path="/riwayat" element={<RiwayatRevisi />} />
                 <Route path="/master-biro" element={<RoleGuard permission="biro.manage"><MasterBiro /></RoleGuard>} />

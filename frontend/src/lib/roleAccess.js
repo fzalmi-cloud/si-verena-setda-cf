@@ -2,6 +2,8 @@ export const ADMIN_ROLES = ['admin'];
 export const MANAGER_ROLES = ['admin', 'kabag', 'reviewer'];
 export const VERIFIER_ROLES = ['verifikator', 'verifikator_1', 'verifikator_2', 'verifikator_3', 'reviewer'];
 export const VERIFICATION_ROLES = [...MANAGER_ROLES, ...VERIFIER_ROLES];
+// Role non-biro (verifikator, admin, kabag, pimpinan) — boleh melihat halaman Pemeriksaan.
+export const STAFF_ROLES = [...VERIFICATION_ROLES, 'pimpinan'];
 export const SETDA_EDITOR_ROLES = [...MANAGER_ROLES, 'verifikator'];
 export const BIRO_ROLES = ['biro_pengusul', 'biro_pemerintahan', 'biro_kesra', 'biro_hukum', 'biro_adpem', 'biro_perekonomian', 'biro_pbj', 'biro_adpim', 'biro_umum', 'biro_organisasi'];
 export const OPERATOR_ROLES = [...VERIFICATION_ROLES, ...BIRO_ROLES];
